@@ -1,0 +1,125 @@
+{
+ "gw": 12,
+ "entry": 2769173,
+ "advice": {
+  "points": 52,
+  "hitCost": 0,
+  "chip": null,
+  "transfers": [
+   [
+    "Raya",
+    "Verbruggen"
+   ]
+  ],
+  "captain": "Vuskovic",
+  "captainPoints": 1,
+  "chipsAdvised": []
+ },
+ "manager": {
+  "points": 50,
+  "hitCost": 0,
+  "chip": null,
+  "captain": "Vuskovic"
+ },
+ "top200": {
+  "points": 63.05,
+  "captain": "Calvert-Lewin",
+  "chips": {
+   "wildcard": 0.03,
+   "freehit": 0.045,
+   "bboost": 0.025,
+   "3xc": 0.005
+  }
+ },
+ "average": 46,
+ "rho": 0.53,
+ "noShows": [],
+ "cards": [],
+ "missedHauls": [
+  {
+   "id": 339,
+   "name": "Longstaff",
+   "pts": 19,
+   "projRank": 173,
+   "proj": 2.2
+  },
+  {
+   "id": 515,
+   "name": "Maddison",
+   "pts": 16,
+   "projRank": 210,
+   "proj": 1.7
+  },
+  {
+   "id": 87,
+   "name": "Ajer",
+   "pts": 14,
+   "projRank": 82,
+   "proj": 3.1
+  },
+  {
+   "id": 95,
+   "name": "O.Dango",
+   "pts": 14,
+   "projRank": 120,
+   "proj": 2.7
+  },
+  {
+   "id": 290,
+   "name": "Slater",
+   "pts": 13,
+   "projRank": 124,
+   "proj": 2.7
+  },
+  {
+   "id": 480,
+   "name": "Gibbs-White",
+   "pts": 13,
+   "projRank": 40,
+   "proj": 3.7
+  },
+  {
+   "id": 108,
+   "name": "Wilson",
+   "pts": 12,
+   "projRank": 272,
+   "proj": 1.2
+  },
+  {
+   "id": 170,
+   "name": "Emegha",
+   "pts": 12,
+   "projRank": 311,
+   "proj": 0.8
+  }
+ ],
+ "channel": {
+  "GK": {
+   "proj": 1.7,
+   "actual": 1.5
+  },
+  "DEF": {
+   "proj": 2.3,
+   "actual": 1.8
+  },
+  "MID": {
+   "proj": 2.1,
+   "actual": 2.6
+  },
+  "FWD": {
+   "proj": 2.5,
+   "actual": 3.1
+  }
+ },
+ "priceHit": {
+  "calls": 29,
+  "right": 8
+ },
+ "lessons": [
+  "Advised 1 transfer (Raya > Verbruggen), none made.",
+  "Captain Vuskovic (1) vs the top 200's Calvert-Lewin (7, 35%).",
+  "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
+  "FWD under-projected: 2.5 vs 3.1 per player.",
+  "Price calls weak: 8 of 29 right."
+ ]
+}

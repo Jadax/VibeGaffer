@@ -1,11 +1,11 @@
 {
- "updated": "2026-11-27",
+ "updated": "2026-12-02",
  "entry": 2769173,
  "totals": {
-  "advice": 666,
-  "manager": 430,
-  "top200": 749.7,
-  "average": 548
+  "advice": 718,
+  "manager": 480,
+  "top200": 812.8,
+  "average": 594
  },
  "weeks": [
   {
@@ -220,6 +220,28 @@
     "Cards in the advised XI: Vuskovic.",
     "Hauls the model did not see: Lewis-Potter 16 (ranked 68), Okafor 15 (ranked 230), Ngumoha 13 (ranked 294), Williams-Barnett 13 (ranked 191), Yeremy 12 (ranked 111).",
     "Price calls weak: 4 of 26 right."
+   ]
+  },
+  {
+   "gw": 12,
+   "advice": 52,
+   "manager": 50,
+   "top200": 63.05,
+   "average": 46,
+   "captain": "Vuskovic",
+   "chip": null,
+   "transfers": [
+    [
+     "Raya",
+     "Verbruggen"
+    ]
+   ],
+   "lessons": [
+    "Advised 1 transfer (Raya > Verbruggen), none made.",
+    "Captain Vuskovic (1) vs the top 200's Calvert-Lewin (7, 35%).",
+    "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
+    "FWD under-projected: 2.5 vs 3.1 per player.",
+    "Price calls weak: 8 of 29 right."
    ]
   }
  ]
