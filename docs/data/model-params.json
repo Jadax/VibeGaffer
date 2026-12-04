@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-02",
+ "updated": "2026-12-04",
  "gws": [
   1,
-  12
+  13
  ],
- "meanRho": 0.507,
- "meanRhoEpNext": 0.444,
- "teamPoints": 764,
- "avgManagerPoints": 644,
+ "meanRho": 0.504,
+ "meanRhoEpNext": 0.438,
+ "teamPoints": 807,
+ "avgManagerPoints": 687,
  "params": {
   "marketWeight": 0.7
  }

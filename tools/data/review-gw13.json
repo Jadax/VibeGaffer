@@ -1,0 +1,136 @@
+{
+ "gw": 13,
+ "entry": 2769173,
+ "advice": {
+  "points": 47,
+  "hitCost": 0,
+  "chip": null,
+  "transfers": [
+   [
+    "Gomez",
+    "Gibbs-White"
+   ]
+  ],
+  "captain": "Haaland",
+  "captainPoints": 8,
+  "chipsAdvised": []
+ },
+ "manager": {
+  "points": 40,
+  "hitCost": 0,
+  "chip": null,
+  "captain": "Vuskovic"
+ },
+ "top200": {
+  "points": 4.41,
+  "captain": "Haaland",
+  "chips": {
+   "freehit": 0.045
+  }
+ },
+ "average": 43,
+ "rho": 0.469,
+ "noShows": [
+  {
+   "id": 31,
+   "name": "Konsa",
+   "flagged": false,
+   "xMins": 74
+  }
+ ],
+ "cards": [
+  {
+   "id": 115,
+   "name": "De Cuyper",
+   "yc": 1,
+   "rc": 0
+  }
+ ],
+ "missedHauls": [
+  {
+   "id": 453,
+   "name": "Barnes",
+   "pts": 15,
+   "projRank": 24,
+   "proj": 3.9
+  },
+  {
+   "id": 194,
+   "name": "Thomas-Asante",
+   "pts": 13,
+   "projRank": 179,
+   "proj": 1.9
+  },
+  {
+   "id": 155,
+   "name": "Enzo",
+   "pts": 11,
+   "projRank": 145,
+   "proj": 2.3
+  },
+  {
+   "id": 95,
+   "name": "O.Dango",
+   "pts": 10,
+   "projRank": 92,
+   "proj": 2.7
+  },
+  {
+   "id": 109,
+   "name": "Verbruggen",
+   "pts": 10,
+   "projRank": 91,
+   "proj": 2.7
+  },
+  {
+   "id": 113,
+   "name": "F.Kadıoğlu",
+   "pts": 10,
+   "projRank": 281,
+   "proj": 1
+  },
+  {
+   "id": 183,
+   "name": "Rudoni",
+   "pts": 10,
+   "projRank": 15,
+   "proj": 4.3
+  },
+  {
+   "id": 232,
+   "name": "O'Brien",
+   "pts": 10,
+   "projRank": 175,
+   "proj": 1.9
+  }
+ ],
+ "channel": {
+  "GK": {
+   "proj": 1.5,
+   "actual": 1.7
+  },
+  "DEF": {
+   "proj": 2,
+   "actual": 2.6
+  },
+  "MID": {
+   "proj": 1.9,
+   "actual": 2.4
+  },
+  "FWD": {
+   "proj": 2.2,
+   "actual": 2.4
+  }
+ },
+ "priceHit": {
+  "calls": 23,
+  "right": 1
+ },
+ "lessons": [
+  "1 advised starter did not play: Konsa.",
+  "Cards in the advised XI: De Cuyper.",
+  "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
+  "DEF under-projected: 2 vs 2.6 per player.",
+  "Price calls weak: 1 of 23 right."
+ ]
+}

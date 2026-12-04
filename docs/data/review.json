@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-02",
+ "updated": "2026-12-04",
  "entry": 2769173,
  "totals": {
-  "advice": 718,
-  "manager": 480,
-  "top200": 812.8,
-  "average": 594
+  "advice": 765,
+  "manager": 520,
+  "top200": 817.2,
+  "average": 637
  },
  "weeks": [
   {
@@ -242,6 +242,28 @@
     "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
     "FWD under-projected: 2.5 vs 3.1 per player.",
     "Price calls weak: 8 of 29 right."
+   ]
+  },
+  {
+   "gw": 13,
+   "advice": 47,
+   "manager": 40,
+   "top200": 4.41,
+   "average": 43,
+   "captain": "Haaland",
+   "chip": null,
+   "transfers": [
+    [
+     "Gomez",
+     "Gibbs-White"
+    ]
+   ],
+   "lessons": [
+    "1 advised starter did not play: Konsa.",
+    "Cards in the advised XI: De Cuyper.",
+    "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
+    "DEF under-projected: 2 vs 2.6 per player.",
+    "Price calls weak: 1 of 23 right."
    ]
   }
  ]
