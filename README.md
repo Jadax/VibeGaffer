@@ -1,4 +1,4 @@
-# VibeGaffer v6.3.0
+# VibeGaffer v6.4.0
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.4.0 | - | Transfers always respect FPL's max-3-per-club rule (the API rejected batches with transfer_team_limit_reached), the Copilot validates every batch before sending (owned outs, 15 players, positions, club limit) and reports a readable reason instead of a 400, and the Transfer Plan labels a player bought earlier in the plan as "(bought in plan)" so it never reads as selling someone you don't own. |
 | v6.3.0 | - | FPL Copilot uses the page's own signed-in session for FPL API calls (it ran read-only before) and shows why if sign-in is not detected; the weekly report lists the starting XI and bench order; a squad with three or more non-playing players plays the Wildcard before Triple Captain or Bench Boost (followed-advice season 603 to 633). |
 | v6.2.0 | - | The weekly review now follows the advice as a real season (own squad, bank, free transfers and chips carried forward) and flags advice that was not acted on; GW2-10: following VibeGaffer 603 vs average 513. Understat outage handling: the fetcher keeps the last good file, and team strength falls back to FPL's own xG. Tests 386 to 390. |
 | v6.1.0 | - | Self-improving engine and FPL Copilot: chip-expiry planner (chips are lost at GW19/GW38), squad ILP that values the XI and captain (wildcards no longer sell Haaland), top-200 starting signal, refitted price model, GK start prior, weekly review / top-200 study / auto-tune workflow, Tampermonkey Copilot with lineup, transfer and chip autopilot. Backtest team KPI 465 to 527 (avg manager 461). Tests 363 to 384. |

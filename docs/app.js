@@ -2304,6 +2304,62 @@ VG.optimizeStrategies = (players, budget = 100, fixtures = [], startGW = 1, nGWs
 //   minXP {number}            only consider upgrades whose total xP exceeds
 //                             the incumbent by at least this much
 VG.buildDefaultConstraints = () => ({});
+
+// FPL squad rule: at most 3 players from any single club. Accepts a bootstrap
+// player (`.team`), an allXP entry (`.teamId`), a pick (`.element`) or a bare id.
+// Every transfer path (optimizer, planner, Copilot write) must honour this or
+// FPL rejects the whole batch with `transfer_team_limit_reached`.
+VG.TEAM_LIMIT = 3;
+VG.teamIdOf = (pOrId) => {
+  if (pOrId == null) return null;
+  if (typeof pOrId === "object") {
+    if (pOrId.teamId != null) return pOrId.teamId;
+    if (pOrId.team != null) return pOrId.team;
+    if (pOrId.element != null) return VG.teamIdOf(pOrId.element);
+    if (pOrId.id != null) return VG.teamIdOf(pOrId.id);
+    return null;
+  }
+  const p = VG.players && VG.players[pOrId];
+  return p ? p.team : null;
+};
+
+// Pre-flight check for a batch of transfers before it is sent to FPL.
+// Returns { ok, problems[] }. The optimizer already respects these rules; this
+// is the safety net for advice built from a stale squad (the "you don't own
+// that player" case) or any future path that forgets one of them.
+VG.validateTransferBatch = (currentSquad, outs, ins) => {
+  const problems = [];
+  const squad = (currentSquad || []).map(sp => sp.element != null ? sp.element : sp.id);
+  const outIds = (outs || []).map(o => (o.element != null ? o.element : o.id));
+  const inIds = (ins || []).map(n => (n.element != null ? n.element : n.id));
+  const owned = new Set(squad);
+  outIds.forEach(id => { if (!owned.has(id)) problems.push(`Can't sell #${id}: not in your squad.`); });
+  if (outIds.length !== inIds.length) problems.push(`Unbalanced batch: ${outIds.length} out, ${inIds.length} in.`);
+
+  // Build the squad the batch would produce and check FPL's composition rules.
+  const outSet = new Set(outIds);
+  const next = squad.filter(id => !outSet.has(id)).concat(inIds);
+  if (new Set(next).size !== next.length) problems.push("Duplicate player in the resulting squad.");
+  if (next.length !== 15 && squad.length === 15) problems.push(`Squad would have ${next.length} players, not 15.`);
+
+  const posCount = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  next.forEach(id => { const p = VG.players[id]; if (p && posCount[p.element_type] != null) posCount[p.element_type]++; });
+  const want = { 1: 2, 2: 5, 3: 5, 4: 3 };
+  Object.keys(want).forEach(k => {
+    if (posCount[k] !== want[k]) problems.push(`Squad would have ${posCount[k]} ${VG.POSITIONS[k] || "?"}(s), needs ${want[k]}.`);
+  });
+
+  const teamCount = {};
+  next.forEach(id => { const t = VG.teamIdOf(id); if (t != null) teamCount[t] = (teamCount[t] || 0) + 1; });
+  Object.entries(teamCount).forEach(([t, n]) => {
+    if (n > VG.TEAM_LIMIT) {
+      const name = (VG.teams[t] && VG.teams[t].short_name) || `#${t}`;
+      problems.push(`${n} players from ${name} — FPL allows ${VG.TEAM_LIMIT} per club.`);
+    }
+  });
+  return { ok: problems.length === 0, problems };
+};
+
 VG.validTransfer = (p, c) => {
   if (!c) return true;
   if (c.maxPrice != null && p.price > c.maxPrice) return false;
@@ -2322,6 +2378,31 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
   constraints = constraints || {};
 
   const currentIds = new Set(currentSquad.map(p => p.element));
+  // Live per-club counts for the FPL max-3 rule. Transfers in/out update them
+  // as they are applied, so selling one Manchester City player frees a slot.
+  const teamCount = {};
+  currentSquad.forEach(sp => {
+    const t = VG.teamIdOf(sp.element);
+    if (t != null) teamCount[t] = (teamCount[t] || 0) + 1;
+  });
+  const teamRoom = (id) => {
+    const t = VG.teamIdOf(id);
+    return t == null || (teamCount[t] || 0) < VG.TEAM_LIMIT;
+  };
+  // Room for `inId` once `outId` has left (selling X to buy X's club-mate is
+  // legal — the count drops by one first).
+  const teamRoomFor = (outId, inId) => {
+    const ti = VG.teamIdOf(inId);
+    if (ti == null) return true;
+    const n = (teamCount[ti] || 0) - (VG.teamIdOf(outId) === ti ? 1 : 0);
+    return n < VG.TEAM_LIMIT;
+  };
+  const moveTeam = (outId, inId) => {
+    const to = VG.teamIdOf(outId);
+    if (to != null && teamCount[to]) teamCount[to]--;
+    const ti = VG.teamIdOf(inId);
+    if (ti != null) teamCount[ti] = (teamCount[ti] || 0) + 1;
+  };
   const candidates = [];
 
   currentSquad.forEach(sp => {
@@ -2339,6 +2420,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
     const upgrades = players.filter(p =>
       p.id !== pid && !currentIds.has(p.id) && VG.isAvailable(p) &&
       VG.validTransfer(p, constraints) &&
+      teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
       p.price <= cPrice + bank + 0.1 &&
       p.totalXP > cXP.totalXP + (constraints.minXP != null ? constraints.minXP : 1.0)
@@ -2410,6 +2492,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       p.id !== pid && !currentIds.has(p.id) && !usedIds.has(p.id) &&
       VG.isAvailable(p) &&
       VG.validTransfer(p, constraints) &&
+      teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
       p.price <= cPrice + bank + 0.1
     ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
@@ -2422,6 +2505,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       spent += cost;
       usedIds.add(best.id);
       soldIds.add(pid);
+      moveTeam(pid, best.id);
       hitDetails.push({ name: sp.web_name || cXP.name || "?", breakEvenGWs: 0, gwAvgGain: +(gain / nGWs).toFixed(2), forced: true, inName: best.name });
     }
   }
@@ -2432,12 +2516,15 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
   for (const c of candidates) {
     if (outPlayers.length >= cap) break;
     if (usedIds.has(c.in.id)) continue;
+    if (soldIds.has(c.out.id)) continue;
+    if (!teamRoomFor(c.out.id, c.in.id)) continue;
     if (spent + c.cost > bank + 0.1) continue;
     outPlayers.push(c.out);
     inPlayers.push(c.in);
     spent += c.cost;
     usedIds.add(c.in.id);
     soldIds.add(c.out.id);
+    moveTeam(c.out.id, c.in.id);
   }
 
   // Phase 2: Consider hits with break-even analysis
@@ -2455,12 +2542,14 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
   for (const c of hitCandidates) {
     if (outPlayers.length >= hitCap) break;
     if (soldIds.has(c.out.id) || usedIds.has(c.in.id)) continue;
+    if (!teamRoomFor(c.out.id, c.in.id)) continue;
     if (spent + c.cost > bank + 0.1) continue;
     outPlayers.push(c.out);
     inPlayers.push(c.in);
     spent += c.cost;
     usedIds.add(c.in.id);
     soldIds.add(c.out.id);
+    moveTeam(c.out.id, c.in.id);
     hitTransfers++;
     hitDetails.push({ name: c.in.name, breakEvenGWs: c.breakEvenGWs, gwAvgGain: c.gwAvgGain });
   }
@@ -3079,9 +3168,32 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
 
   // Current squad as mutable set
   let currentSquadIds = new Set(squad.map(p => p.element || p.id));
+  const originalIds = new Set(currentSquadIds);
   let currentSquadPrices = {};
   squad.forEach(p => { currentSquadPrices[p.element || p.id] = (p.selling_price || p.now_cost || 0) / 10; });
   let remainingBank = bank;
+
+  // FPL max-3-per-club, tracked live. Selling one frees a slot for the same club.
+  const squadTeamCount = {};
+  currentSquadIds.forEach(id => {
+    const t = VG.teamIdOf(id);
+    if (t != null) squadTeamCount[t] = (squadTeamCount[t] || 0) + 1;
+  });
+  const teamRoom = (id) => {
+    const t = VG.teamIdOf(id);
+    return t == null || (squadTeamCount[t] || 0) < VG.TEAM_LIMIT;
+  };
+  const teamRoomFor = (outId, inId) => {
+    const ti = VG.teamIdOf(inId);
+    if (ti == null) return true;
+    return (squadTeamCount[ti] || 0) - (VG.teamIdOf(outId) === ti ? 1 : 0) < VG.TEAM_LIMIT;
+  };
+  const moveTeam = (outId, inId) => {
+    const to = VG.teamIdOf(outId);
+    if (to != null && squadTeamCount[to]) squadTeamCount[to]--;
+    const ti = VG.teamIdOf(inId);
+    if (ti != null) squadTeamCount[ti] = (squadTeamCount[ti] || 0) + 1;
+  };
 
   // Pre-compute per-GW xP for every player
   const perGWXP = {}; // { gw: { pid: gwXP } }
@@ -3162,16 +3274,22 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
       if (opt.cost > remainingBank + 0.1) continue;
       if (usedIds.has(opt.in.id)) continue;
       if (currentSquadIds.has(opt.in.id)) continue;
+      if (!teamRoomFor(opt.out.id, opt.in.id)) continue;
+
+      // A later-GW sale of a player the plan itself bought earlier is legal
+      // simulation but reads as "sell someone I don't own". Flag it so the UI
+      // can say "(bought in plan)" and the user isn't left confused.
+      const boughtInPlan = !originalIds.has(opt.out.id);
 
       if (gwTransfer.transfers.length < freeLeft) {
         // Free transfer
-        gwTransfer.transfers.push({ ...opt, isHit: false });
+        gwTransfer.transfers.push({ ...opt, isHit: false, boughtInPlan });
       } else if (opt.cumGain > 4.0) {
         // Hit is worth it: cumulative gain exceeds 4 pts
         gwHitCost += 4;
         totalHits += 4;
         totalGainFromHits += opt.cumGain;
-        gwTransfer.transfers.push({ ...opt, isHit: true });
+        gwTransfer.transfers.push({ ...opt, isHit: true, boughtInPlan });
       } else {
         continue; // Skip, not worth a hit
       }
@@ -3182,6 +3300,7 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
       currentSquadPrices[opt.in.id] = opt.in.price;
       remainingBank = +(remainingBank - opt.cost).toFixed(1);
       usedIds.add(opt.in.id);
+      moveTeam(opt.out.id, opt.in.id);
     }
 
     gwTransfer.hitCost = gwHitCost;

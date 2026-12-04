@@ -930,8 +930,9 @@ VG.preloadTabs = async (gw) => {
           ph += `<span style="font-size:0.68rem;color:#64748b;">${gwPlan.squadXP} xP · ${gwPlan.transfers.length} transfer${gwPlan.transfers.length > 1 ? 's' : ''}${gwPlan.hitCost > 0 ? ` · <span style="color:#ef4444;">-${gwPlan.hitCost} hit${gwPlan.hitCost > 4 ? 's' : ''}</span>` : ' · <span style="color:#00ff87;">Free</span>'}</span></div>`;
           gwPlan.transfers.forEach(t => {
             const hitTag = t.isHit ? ' <span style="color:#ef4444;font-size:0.65rem;">(HIT)</span>' : '';
+            const planTag = t.boughtInPlan ? ' <span style="color:#94a3b8;font-size:0.62rem;" title="Bought earlier in this plan, not in your squad now">(bought in plan)</span>' : '';
             ph += `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:0.75rem;">`;
-            ph += `<span style="color:#ef4444;text-decoration:line-through;">${VG.esc(t.out.name)}</span>`;
+            ph += `<span style="color:#ef4444;text-decoration:line-through;">${VG.esc(t.out.name)}</span>${planTag}`;
             ph += `<span style="color:#475569;">→</span>`;
             ph += `<span style="color:#00ff87;">${VG.esc(t.in.name)}</span>${hitTag}`;
             ph += `<span style="color:#64748b;margin-left:auto;">+${t.cumGain.toFixed(1)} xP</span>`;

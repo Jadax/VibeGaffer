@@ -314,6 +314,12 @@
     const plan = lineup && lineup.plan;
     if (!team || !team.live || !plan || !plan.transfersOut.length) return;
     const pairs = plan.transfersOut.map((o, i) => [o, plan.transfersIn[i]]);
+    // Never send a batch FPL will reject: every OUT must be a player you own,
+    // and the resulting squad must obey the 15-man / position / max-3-per-club
+    // rules. Advice built from a stale squad used to fail with an opaque 400
+    // (transfer_team_limit_reached); fail here with a readable reason instead.
+    const chk = VG.validateTransferBatch(team.picks, plan.transfersOut, plan.transfersIn);
+    if (!chk.ok) throw new Error('Transfers blocked: ' + chk.problems.join(' ') + ' Refresh the panel (your squad may have changed).');
     const text = pairs.map(([o, n]) => `${o.name} -> ${n.name}`).join('\n');
     const hits = plan.hitCost ? `\n\nThis costs ${plan.hitCost} points in hits.` : '';
     if (!ask(auto, `Make these transfers for GW${lineup.gw}?\n\n${text}${hits}\n\nTransfers cannot be undone.`)) return;
@@ -349,6 +355,8 @@
     }
     const text = pairs.map(([o, n]) => `${VG.playerName(VG.players[o.element])} -> ${n.name}`).join('\n');
     if (!ask(auto, `Play your ${label} for GW${lineup.gw} with these ${pairs.length} changes?\n\n${text}\n\nA chip cannot be undone once the deadline passes.`)) return;
+    const chk = VG.validateTransferBatch(team.picks, pairs.map(p => p[0]), pairs.map(p => p[1]));
+    if (!chk.ok) throw new Error(`${label} blocked: ` + chk.problems.join(' '));
     await apiPost('transfers/', {
       chip: CHIP_API[c.key], entry: team.entry, event: lineup.gw,
       transfers: pairs.map(([o, n]) => ({ element_out: o.element, element_in: n.id, selling_price: o.selling_price, purchase_price: VG.players[n.id].now_cost }))

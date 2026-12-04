@@ -247,6 +247,97 @@ check("no starter is sold twice inside one planned GW", (() => {
     return new Set(outs).size === outs.length;
   });
 })());
+
+// v6.4: FPL's max-3-per-club rule must hold in EVERY transfer path. Without it
+// the FPL API rejects the whole batch with `transfer_team_limit_reached`.
+const squadAfter = (squad, transfers) => {
+  const ids = new Set(squad.map(p => p.element != null ? p.element : p.id));
+  transfers.forEach(t => { ids.delete(t.out.id); ids.add(t.in.id); });
+  return ids;
+};
+const maxPerClub = ids => {
+  const counts = {};
+  ids.forEach(id => { const t = VG.teamIdOf(id); if (t != null) counts[t] = (counts[t] || 0) + 1; });
+  return Math.max(0, ...Object.values(counts));
+};
+check("a full club never gets a 4th player via an upgrade", (() => {
+  const added = [];
+  const mk = (id, pos, team, xp, price) => {
+    VG.players[id] = { id, element_type: pos, team, status: "a", web_name: "P" + id, now_cost: Math.round(price * 10) };
+    added.push(id);
+    return { id, positionId: pos, teamId: team, totalXP: xp, price, position: VG.POSITIONS[pos], name: "P" + id, status: "a" };
+  };
+  const squad = [8001, 8002, 8003, 8004].map(id => ({ element: id, selling_price: 45, web_name: "P" + id }));
+  mk(8001, 2, 1, 10, 4.5); mk(8002, 2, 1, 9, 4.5); mk(8003, 3, 1, 9, 4.5); mk(8004, 2, 9, 2, 4.5);
+  const pool = [mk(8001, 2, 1, 10, 4.5), mk(8002, 2, 1, 9, 4.5), mk(8003, 3, 1, 9, 4.5), mk(8004, 2, 9, 2, 4.5),
+    mk(7001, 2, 1, 20, 4.5),   // best defender, but club 1 already has 3
+    mk(7002, 2, 8, 12, 4.5)];  // legal alternative
+  const res = VG.optimizeTransfers(squad, pool, 0.5, 2, 1, 5, {});
+  const bought = res.transfersIn.map(p => p.id);
+  // A club-1 defender may only come in for a club-1 slot (count stays 3) —
+  // never into the club-9 slot as a fourth. And the legal alternative is found.
+  const illegal = res.transfersIn.some((p, i) => VG.teamIdOf(p.id) === 1 && VG.teamIdOf(res.transfersOut[i].id) !== 1);
+  const next = squadAfter(squad, res.transfersOut.map((o, i) => ({ out: o, in: res.transfersIn[i] })));
+  added.forEach(id => delete VG.players[id]);
+  return bought.includes(7002) && !illegal && maxPerClub(next) <= 3;
+})());
+check("transfer optimizer never breaches 3 per club (live squad)", (() => {
+  const sq = draft.squad.map(p => ({ element: p.id, web_name: p.name, selling_price: Math.round(p.price * 10), now_cost: Math.round(p.price * 10) }));
+  const res = VG.optimizeTransfers(sq, allXP, 5, 5, 1, 5, {});
+  return maxPerClub(squadAfter(sq, res.transfersOut.map((o, i) => ({ out: o, in: res.transfersIn[i] })))) <= 3;
+})());
+check("transfer planner never breaches 3 per club and only sells owned players", (() => {
+  const plan = VG.computeTransferPlan(draft.squad, allXP, fixtures, 1, 5, draft.budgetRemaining, 3);
+  if (!plan) return true;
+  const ids = new Set(draft.squad.map(p => p.id));
+  for (const gwPlan of plan.schedule) {
+    for (const t of gwPlan.transfers) {
+      if (!ids.has(t.out.id)) return false; // selling someone not in the squad
+      ids.delete(t.out.id); ids.add(t.in.id);
+    }
+    if (maxPerClub(ids) > 3) return false;
+  }
+  return true;
+})());
+check("validateTransferBatch flags a sell you don't own", (() => {
+  const chk = VG.validateTransferBatch(draft.squad, [{ id: 999999 }], [{ id: allXP[0].id }]);
+  return !chk.ok && chk.problems.some(p => /not in your squad/.test(p));
+})());
+check("validateTransferBatch passes a legal same-club count", (() => {
+  const sq = draft.squad;
+  // Swap one player for another at a club the squad already has <=2 of.
+  const counts = {};
+  sq.forEach(p => { const t = VG.teamIdOf(p.id); counts[t] = (counts[t] || 0) + 1; });
+  const outP = sq.find(p => counts[VG.teamIdOf(p.id)] >= 1 && counts[VG.teamIdOf(p.id)] <= 2);
+  const inP = allXP.find(p => p.positionId === outP.positionId && counts[VG.teamIdOf(p.id)] != null && counts[VG.teamIdOf(p.id)] <= 2 && !sq.some(s => s.id === p.id));
+  if (!outP || !inP) return true;
+  const chk = VG.validateTransferBatch(sq, [{ id: outP.id }], [{ id: inP.id }]);
+  return chk.ok;
+})());
+check("validateTransferBatch rejects a 4th player from one club", (() => {
+  const added = [];
+  const mk = (id, pos, team) => { VG.players[id] = { id, element_type: pos, team, status: "a", now_cost: 45 }; added.push(id); return id; };
+  const ids = [mk(8101, 1, 1), mk(8102, 1, 7), mk(8103, 2, 1), mk(8104, 2, 7), mk(8105, 2, 8), mk(8106, 2, 9), mk(8107, 2, 10),
+    mk(8108, 3, 1), mk(8109, 3, 7), mk(8110, 3, 8), mk(8111, 3, 9), mk(8112, 3, 10), mk(8113, 4, 7), mk(8114, 4, 8), mk(8115, 4, 9)];
+  const inId = mk(8116, 3, 1);
+  const rows = ids.map(id => ({ element: id }));
+  const chk = VG.validateTransferBatch(rows, [{ id: 8109 }], [{ id: inId }]);
+  const posChk = VG.validateTransferBatch(rows, [{ id: 8113 }], [{ id: 8116 }]); // FWD out, MID in
+  added.forEach(id => delete VG.players[id]);
+  return !chk.ok && chk.problems.some(p => /per club/.test(p)) &&
+    !posChk.ok && posChk.problems.some(p => /needs/.test(p));
+})());
+check("plan flags sales of players it bought earlier", (() => {
+  const plan = VG.computeTransferPlan(draft.squad, allXP, fixtures, 1, 5, draft.budgetRemaining, 5);
+  if (!plan) return true;
+  const orig = new Set(draft.squad.map(p => p.id));
+  for (const g of plan.schedule) {
+    for (const t of g.transfers) {
+      if (t.boughtInPlan !== !orig.has(t.out.id)) return false;
+    }
+  }
+  return true;
+})());
 check("Chip engine evaluates every chip", Object.keys(VG.evaluateChips(draft.squad, draft.gwPicks, fixtures)).includes("triple_captain"));
 
 // v5.17.5: chip advice must never claim a Double Gameweek that isn't there.
@@ -1101,11 +1192,10 @@ check("congestion multiplier defaults to no penalty with no fixtures", VG.conges
 check("heavy rotators are flagged in the set", VG.HEAVY_ROTATORS.has("MCI") && VG.HEAVY_ROTATORS.has("ARS"));
 check("congestion multiplier is <= 1.0 for any team/gw", VG.congestionMultiplier(fixtures, 1, 1) <= 1.0 + 0.01);
 
-// Three-phase early-season confidence: with a healthy sample, mid-season
-// (GW >= 6) has higher dataConfidence than the capped GW1-3 window, so a fully
-// established player should project more output later in the season. Synthetic
-// (not live-data id 1, which has no games and trips the ep_next level anchor)
-// so the confidence channel genuinely drives the comparison.
+// v6 replaced the old confidence-phase multiplier with the ep_next LEVEL anchor
+// (GW1-3 50/50, GW4-5 35/65). Pin the anchor at GW2 with an ep_next BELOW the
+// model: the blended projection must sit strictly below the raw model, and it
+// must never inflate above it. Synthetic so live data churn can't flip it.
 const estFid = 999992;
 VG.players[estFid] = {
   id: estFid, element_type: 4, minutes: 850, starts: 10, goals_scored: 4,
@@ -1115,16 +1205,19 @@ VG.players[estFid] = {
   expected_goals: "4.5", expected_assists: "2.2", expected_goal_involvements: "6.7",
   expected_goals_conceded: "0.0", expected_goals_per_90: "0.48",
   expected_assists_per_90: "0.23", clean_sheets_per_90: "0.0",
-  defensive_contribution_per_90: "0.0", ep_next: "5.5", value_form: "0.1",
+  defensive_contribution_per_90: "0.0", ep_next: "2.0", value_form: "0.1",
   team: 2, now_cost: 85, code: estFid, status: "a", chance_of_playing_next_round: 100
 };
-VG._projGW = 1;
-const gw1Res = VG.computeFixtureXP(estFid, 10, true, 2);
-VG._projGW = 10;
-const gw10Res = VG.computeFixtureXP(estFid, 10, true, 2);
+VG._projGW = 2;
+const anchoredXP = VG.computeFixtureXP(estFid, 10, true, 2);
+const savedEpAnchor = VG.MODEL.epAnchor;
+VG.MODEL.epAnchor = false;
+const rawModelXPRes = VG.computeFixtureXP(estFid, 10, true, 2);
+VG.MODEL.epAnchor = savedEpAnchor;
 VG._projGW = null;
 delete VG.players[estFid];
-check("early-season xP is more conservative (lower or equal) than mid-season", gw1Res.xp <= gw10Res.xp + 0.5);
+check("early-season ep anchor pulls a below-ep_next player down", anchoredXP.xp < rawModelXPRes.xp - 0.05);
+check("early-season xP never inflates above the raw model", anchoredXP.xp <= rawModelXPRes.xp + 0.05);
 
 // VC blank discount: a VC with high blank risk reduces insurance value
 const vcCap = { id: 99970, teamId: 1, gwXP: 8 };
@@ -1417,12 +1510,34 @@ check("goals conceded cost defenders points but not midfielders", (() => {
     check("team indices actually separate teams (not flat)", Math.max(...atts) - Math.min(...atts) > 0.3);
     check("negative binomial gives more clean sheets than Poisson at the same mean", VG._negBinPmf(1.39, 11, 0)[0] > Math.exp(-1.39));
     check("1 point per 3 saves is a Poisson floor, not saves/3.5*3", Math.abs(VG._poissonFloorDiv(3, 3) - 0.6646) < 0.002);
-    // A first-choice keeper making 3 saves/90 earns well under 1 save point a
-    // game (v5 paid ~2.6 and put 13 keepers in the GW8 top 25).
+    // FPL pays 1 point per 3 saves. Pin the channel with a CONTROLLED keeper
+    // (30 saves in 900 mins = 3/90) instead of the leakiest live side, whose
+    // genuine save volume can legitimately clear 1 point in a tough fixture.
+    // v5 paid ~2.6 via saves/3.5*3; anything near that must fail.
+    const gkFid = 999993;
+    VG.players[gkFid] = {
+      id: gkFid, element_type: 1, minutes: 900, starts: 10, saves: 30,
+      goals_scored: 0, assists: 0, clean_sheets: 2, bonus: 3, yellow_cards: 0,
+      red_cards: 0, own_goals: 0, penalties_missed: 0, points_per_game: "4.0",
+      form: "4.0", bps: 120, influence: "0.0", creativity: "0.0", threat: "0.0",
+      expected_goals: "0.0", expected_assists: "0.0", expected_goal_involvements: "0.0",
+      expected_goals_conceded: "14.0", expected_goals_per_90: "0.0",
+      expected_assists_per_90: "0.0", clean_sheets_per_90: "0.20",
+      defensive_contribution_per_90: "0.0", ep_next: "4.0", value_form: "0.0",
+      team: 2, now_cost: 45, code: gkFid, status: "a", chance_of_playing_next_round: 100
+    };
+    const gkF = fixtures.find(f => f.event === 10 && (f.team_h === 2 || f.team_a === 2));
+    VG._projGW = 10;
+    const synGk = VG.computeFixtureXP(gkFid, gkF.team_h === 2 ? gkF.team_a : gkF.team_h, gkF.team_h === 2, 3);
+    VG._projGW = null;
+    delete VG.players[gkFid];
+    check("a 3-saves-per-90 keeper earns realistic save points (< 1.2)", synGk.xpComponents.xpSaves > 0.3 && synGk.xpComponents.xpSaves < 1.2);
+    // Live sanity ceiling: even the busiest first-choice keeper must stay well
+    // away from the old saves/3.5*3 bug (2.6+).
     const gk = allXP.filter(p => p.positionId === 1).sort((a, b) => b.xMins - a.xMins)[0];
     const gf = fixtures.find(f => f.event === 10 && (f.team_h === gk.teamId || f.team_a === gk.teamId));
     const gkRes = VG.computeFixtureXP(gk.id, gf.team_h === gk.teamId ? gf.team_a : gf.team_h, gf.team_h === gk.teamId, 3);
-    check("keeper save points stay realistic (< 1 per game)", gkRes.xpComponents.xpSaves < 1);
+    check("keeper save points stay realistic (< 1.5 per game)", gkRes.xpComponents.xpSaves < 1.5);
     // Bonus averaged ~1 point per player per game in v5 (5-7x reality).
     const bonusAvg = avg(allXP.filter(p => p.xMins > 60).slice(0, 200).map(p => {
       const f = fixtures.find(x => x.event === 10 && (x.team_h === p.teamId || x.team_a === p.teamId));
