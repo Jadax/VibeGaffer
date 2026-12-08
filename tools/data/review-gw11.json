@@ -2,13 +2,13 @@
  "gw": 11,
  "entry": 2769173,
  "advice": {
-  "points": 33,
+  "points": 35,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Ajayi",
-    "Vuskovic"
+    "Calvert-Lewin",
+    "Barry"
    ]
   ],
   "captain": "Haaland",
@@ -33,14 +33,7 @@
  "average": 35,
  "rho": 0.467,
  "noShows": [],
- "cards": [
-  {
-   "id": 504,
-   "name": "Vuskovic",
-   "yc": 1,
-   "rc": 0
-  }
- ],
+ "cards": [],
  "missedHauls": [
   {
    "id": 86,
@@ -122,7 +115,6 @@
   "right": 4
  },
  "lessons": [
-  "Cards in the advised XI: Vuskovic.",
   "Hauls the model did not see: Lewis-Potter 16 (ranked 68), Okafor 15 (ranked 230), Ngumoha 13 (ranked 294), Williams-Barnett 13 (ranked 191), Yeremy 12 (ranked 111).",
   "Price calls weak: 4 of 26 right."
  ]

@@ -1,0 +1,131 @@
+{
+ "gw": 14,
+ "entry": 2769173,
+ "advice": {
+  "points": 45,
+  "hitCost": 0,
+  "chip": null,
+  "transfers": [
+   [
+    "Gomez",
+    "Gibbs-White"
+   ]
+  ],
+  "captain": "Haaland",
+  "captainPoints": 6,
+  "chipsAdvised": []
+ },
+ "manager": {
+  "points": 49,
+  "hitCost": 0,
+  "chip": null,
+  "captain": "Haaland"
+ },
+ "top200": {
+  "points": 66.93,
+  "captain": "Calvert-Lewin",
+  "chips": {
+   "freehit": 0.195,
+   "wildcard": 0.01,
+   "3xc": 0.01,
+   "bboost": 0.005
+  }
+ },
+ "average": 48,
+ "rho": 0.493,
+ "noShows": [],
+ "cards": [
+  {
+   "id": 154,
+   "name": "Palmer",
+   "yc": 1,
+   "rc": 0
+  }
+ ],
+ "missedHauls": [
+  {
+   "id": 159,
+   "name": "Caicedo",
+   "pts": 16,
+   "projRank": 190,
+   "proj": 1.8
+  },
+  {
+   "id": 426,
+   "name": "B.Fernandes",
+   "pts": 16,
+   "projRank": 14,
+   "proj": 4.6
+  },
+  {
+   "id": 428,
+   "name": "Cunha",
+   "pts": 14,
+   "projRank": 81,
+   "proj": 2.7
+  },
+  {
+   "id": 534,
+   "name": "Hume",
+   "pts": 14,
+   "projRank": 116,
+   "proj": 2.4
+  },
+  {
+   "id": 223,
+   "name": "Mateta",
+   "pts": 13,
+   "projRank": 215,
+   "proj": 1.6
+  },
+  {
+   "id": 346,
+   "name": "Calvert-Lewin",
+   "pts": 13,
+   "projRank": 6,
+   "proj": 5.6
+  },
+  {
+   "id": 211,
+   "name": "Yeremy",
+   "pts": 12,
+   "projRank": 115,
+   "proj": 2.4
+  },
+  {
+   "id": 387,
+   "name": "O'Reilly",
+   "pts": 11,
+   "projRank": 264,
+   "proj": 1.1
+  }
+ ],
+ "channel": {
+  "GK": {
+   "proj": 1.5,
+   "actual": 2
+  },
+  "DEF": {
+   "proj": 1.9,
+   "actual": 2.4
+  },
+  "MID": {
+   "proj": 1.9,
+   "actual": 2.4
+  },
+  "FWD": {
+   "proj": 2.1,
+   "actual": 2.5
+  }
+ },
+ "priceHit": {
+  "calls": 20,
+  "right": 4
+ },
+ "lessons": [
+  "Captain Haaland (6) vs the top 200's Calvert-Lewin (13, 40%).",
+  "Cards in the advised XI: Palmer.",
+  "Hauls the model did not see: Caicedo 16 (ranked 190), Cunha 14 (ranked 81), Hume 14 (ranked 116), Mateta 13 (ranked 215), Yeremy 12 (ranked 115), O'Reilly 11 (ranked 264).",
+  "Price calls weak: 4 of 20 right."
+ ]
+}

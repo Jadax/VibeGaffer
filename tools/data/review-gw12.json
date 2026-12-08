@@ -2,17 +2,17 @@
  "gw": 12,
  "entry": 2769173,
  "advice": {
-  "points": 52,
+  "points": 53,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Raya",
-    "Verbruggen"
+    "Ajayi",
+    "Van Hecke"
    ]
   ],
-  "captain": "Vuskovic",
-  "captainPoints": 1,
+  "captain": "De Cuyper",
+  "captainPoints": 2,
   "chipsAdvised": []
  },
  "manager": {
@@ -116,8 +116,7 @@
   "right": 8
  },
  "lessons": [
-  "Advised 1 transfer (Raya > Verbruggen), none made.",
-  "Captain Vuskovic (1) vs the top 200's Calvert-Lewin (7, 35%).",
+  "Captain De Cuyper (2) vs the top 200's Calvert-Lewin (7, 35%).",
   "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
   "FWD under-projected: 2.5 vs 3.1 per player.",
   "Price calls weak: 8 of 29 right."

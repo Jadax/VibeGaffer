@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-08",
  "entry": 2769173,
  "totals": {
-  "advice": 765,
-  "manager": 520,
-  "top200": 817.2,
-  "average": 637
+  "advice": 810,
+  "manager": 569,
+  "top200": 884.1,
+  "average": 685
  },
  "weeks": [
   {
@@ -204,7 +204,7 @@
   },
   {
    "gw": 11,
-   "advice": 33,
+   "advice": 35,
    "manager": 30,
    "top200": 41.56,
    "average": 35,
@@ -212,33 +212,31 @@
    "chip": null,
    "transfers": [
     [
-     "Ajayi",
-     "Vuskovic"
+     "Calvert-Lewin",
+     "Barry"
     ]
    ],
    "lessons": [
-    "Cards in the advised XI: Vuskovic.",
     "Hauls the model did not see: Lewis-Potter 16 (ranked 68), Okafor 15 (ranked 230), Ngumoha 13 (ranked 294), Williams-Barnett 13 (ranked 191), Yeremy 12 (ranked 111).",
     "Price calls weak: 4 of 26 right."
    ]
   },
   {
    "gw": 12,
-   "advice": 52,
+   "advice": 53,
    "manager": 50,
    "top200": 63.05,
    "average": 46,
-   "captain": "Vuskovic",
+   "captain": "De Cuyper",
    "chip": null,
    "transfers": [
     [
-     "Raya",
-     "Verbruggen"
+     "Ajayi",
+     "Van Hecke"
     ]
    ],
    "lessons": [
-    "Advised 1 transfer (Raya > Verbruggen), none made.",
-    "Captain Vuskovic (1) vs the top 200's Calvert-Lewin (7, 35%).",
+    "Captain De Cuyper (2) vs the top 200's Calvert-Lewin (7, 35%).",
     "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
     "FWD under-projected: 2.5 vs 3.1 per player.",
     "Price calls weak: 8 of 29 right."
@@ -246,10 +244,31 @@
   },
   {
    "gw": 13,
-   "advice": 47,
+   "advice": 44,
    "manager": 40,
    "top200": 4.41,
    "average": 43,
+   "captain": "Haaland",
+   "chip": null,
+   "transfers": [
+    [
+     "Calafiori",
+     "Silva"
+    ]
+   ],
+   "lessons": [
+    "Cards in the advised XI: Van Hecke.",
+    "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
+    "DEF under-projected: 2 vs 2.6 per player.",
+    "Price calls weak: 1 of 23 right."
+   ]
+  },
+  {
+   "gw": 14,
+   "advice": 45,
+   "manager": 49,
+   "top200": 66.93,
+   "average": 48,
    "captain": "Haaland",
    "chip": null,
    "transfers": [
@@ -259,11 +278,10 @@
     ]
    ],
    "lessons": [
-    "1 advised starter did not play: Konsa.",
-    "Cards in the advised XI: De Cuyper.",
-    "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
-    "DEF under-projected: 2 vs 2.6 per player.",
-    "Price calls weak: 1 of 23 right."
+    "Captain Haaland (6) vs the top 200's Calvert-Lewin (13, 40%).",
+    "Cards in the advised XI: Palmer.",
+    "Hauls the model did not see: Caicedo 16 (ranked 190), Cunha 14 (ranked 81), Hume 14 (ranked 116), Mateta 13 (ranked 215), Yeremy 12 (ranked 115), O'Reilly 11 (ranked 264).",
+    "Price calls weak: 4 of 20 right."
    ]
   }
  ]

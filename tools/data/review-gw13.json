@@ -2,13 +2,13 @@
  "gw": 13,
  "entry": 2769173,
  "advice": {
-  "points": 47,
+  "points": 44,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Gomez",
-    "Gibbs-White"
+    "Calafiori",
+    "Silva"
    ]
   ],
   "captain": "Haaland",
@@ -30,18 +30,11 @@
  },
  "average": 43,
  "rho": 0.469,
- "noShows": [
-  {
-   "id": 31,
-   "name": "Konsa",
-   "flagged": false,
-   "xMins": 74
-  }
- ],
+ "noShows": [],
  "cards": [
   {
-   "id": 115,
-   "name": "De Cuyper",
+   "id": 112,
+   "name": "Van Hecke",
    "yc": 1,
    "rc": 0
   }
@@ -127,8 +120,7 @@
   "right": 1
  },
  "lessons": [
-  "1 advised starter did not play: Konsa.",
-  "Cards in the advised XI: De Cuyper.",
+  "Cards in the advised XI: Van Hecke.",
   "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
   "DEF under-projected: 2 vs 2.6 per player.",
   "Price calls weak: 1 of 23 right."
