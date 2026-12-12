@@ -28,8 +28,37 @@ const GRID = {
   dcK: [2, 4, 8],
   gaDispersion: [6, 11, 20],
   eliteWeight: [0, 0.15, 0.3, 0.45],
+  captainEliteWeight: [0, 0.25, 0.5],
   benchWeight: [0.05, 0.1, 0.2]
 };
+
+// Residual-bias fit: how far off is the model for each position x price band?
+// The review repeatedly flags the £6.5-8.5m band (and some positions) as
+// under-projected. Fit on the FIT window only, shrink toward no bias by
+// sample size, clamp to [0.88, 1.18]; the held-out GWs decide whether it ships.
+const PRICE_BANDS = [5.5, 7.0, 9.0];
+const bandOf = price => price < PRICE_BANDS[0] ? 0 : price < PRICE_BANDS[1] ? 1 : price < PRICE_BANDS[2] ? 2 : 3;
+function fitBias(rows) {
+  const cells = new Map();
+  (rows || []).forEach(r => {
+    if (!r || !r.pos || r.proj == null || r.act == null) return;
+    if (r.proj <= 0.5 || !(r.actMins > 0)) return;
+    if (!(r.own >= 1 || r.minsSoFar >= 90)) return; // regulars/owned only
+    const key = r.pos + ":" + bandOf(r.price || 0);
+    if (!cells.has(key)) cells.set(key, { p: 0, a: 0, n: 0 });
+    const c = cells.get(key);
+    c.p += r.proj; c.a += r.act; c.n += 1;
+  });
+  const bias = { 1: [1, 1, 1, 1], 2: [1, 1, 1, 1], 3: [1, 1, 1, 1], 4: [1, 1, 1, 1] };
+  cells.forEach((c, key) => {
+    const [pos, band] = key.split(":").map(Number);
+    if (c.n < 25 || c.p <= 0) return; // sample floor
+    const raw = c.a / c.p;
+    const shrunk = 1 + (raw - 1) * (c.n / (c.n + 60));
+    bias[pos][band] = +Math.max(0.88, Math.min(1.18, shrunk)).toFixed(3);
+  });
+  return bias;
+}
 
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 
@@ -44,7 +73,7 @@ function run(params, from, to) {
 const score = perGW => mean(perGW.map(r => r.rhoModel)) +
   0.1 * (perGW.reduce((s, r) => s + r.team.model, 0) / Math.max(1, perGW.reduce((s, r) => s + r.avg, 0)) - 1);
 
-(async () => {
+const main = async () => {
   const dry = process.argv.includes("--dry");
   const published = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : null;
   const base = { ...((published && published.params) || {}) };
@@ -75,7 +104,19 @@ const score = perGW => mean(perGW.map(r => r.rhoModel)) +
   const accept = bestScore > baseFit + 0.005 && newVal >= baseVal;
   console.log(`fit ${baseFit.toFixed(4)} -> ${bestScore.toFixed(4)}; validation ${baseVal.toFixed(4)} -> ${newVal.toFixed(4)}: ${accept ? "ACCEPT" : "keep current"}`);
   const params = accept ? best : base;
-  const fullRun = run(params, all[0], last);
+
+  // Bias table from the FIT window (rows come from the last backtest run).
+  run(params, all[0], fitTo);
+  const fitRows = (JSON.parse(fs.readFileSync(lastRun, "utf8")).rows) || [];
+  const bias = fitBias(fitRows);
+  const valWithBias = valScore({ ...params, bias });
+  const valPlain = valScore(params);
+  const acceptBias = valWithBias >= valPlain - 0.0005;
+  const finalParams = acceptBias ? { ...params, bias } : params;
+  const changed = Object.keys(bias).some(pos => bias[pos].some((m, i) => Math.abs(m - 1) >= 0.01));
+  console.log(`bias fit ${JSON.stringify(bias)}; validation ${valPlain.toFixed(4)} -> ${valWithBias.toFixed(4)}: ${acceptBias && changed ? "ACCEPT" : "keep none"}`);
+
+  const fullRun = run(finalParams, all[0], last);
   const record = {
     updated: new Date().toISOString().slice(0, 10),
     gws: [all[0], last],
@@ -83,8 +124,15 @@ const score = perGW => mean(perGW.map(r => r.rhoModel)) +
     meanRhoEpNext: +mean(fullRun.map(r => r.rhoEp)).toFixed(3),
     teamPoints: fullRun.reduce((s, r) => s + r.team.model, 0),
     avgManagerPoints: fullRun.reduce((s, r) => s + r.avg, 0),
-    params
+    params: finalParams
   };
   console.log(JSON.stringify(record));
   if (!dry) fs.writeFileSync(out, JSON.stringify(record, null, 1) + "\n");
-})().catch(e => { console.error(e); process.exit(1); });
+};
+
+if (require.main === module) {
+  main().catch(e => { console.error(e); process.exit(1); });
+}
+
+// Testable pieces: the residual-bias fitter is pure given backtest rows.
+module.exports = { fitBias };

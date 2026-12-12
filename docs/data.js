@@ -223,7 +223,21 @@ VG.loadModelParams = async () => {
     const j = r.ok ? await r.json() : null;
     if (j && j.params) {
       Object.entries(j.params).forEach(([k, v]) => {
-        if (k in VG.MODEL && typeof v === typeof VG.MODEL[k] && typeof v !== "object") VG.MODEL[k] = v;
+        if (!(k in VG.MODEL)) return;
+        // The position x price-band bias table is the one object-valued key:
+        // merge it per position after a numeric + clamp sanity pass. Scalars
+        // must keep the type they are declared with.
+        if (k === "bias" && v && typeof v === "object" && VG.MODEL.bias) {
+          Object.keys(VG.MODEL.bias).forEach(pos => {
+            const row = v[pos];
+            if (Array.isArray(row) && row.length === VG.MODEL.bias[pos].length &&
+                row.every(x => typeof x === "number" && isFinite(x))) {
+              VG.MODEL.bias[pos] = row.map(x => Math.max(0.85, Math.min(1.2, x)));
+            }
+          });
+          return;
+        }
+        if (typeof v !== "object" && typeof v === typeof VG.MODEL[k]) VG.MODEL[k] = v;
       });
       VG.modelParams = j;
       return j;

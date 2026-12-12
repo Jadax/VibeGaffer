@@ -117,9 +117,17 @@ VG.topCaptainCandidates = (starting, key = "totalXP") => {
   // review caught the engine captaining Vuskovic (DEF) for 1 point in GW12.
   // Pick from attackers (MID/FWD) when any is projected; fall back to other
   // outfielders only when the squad has no attacker at all.
+  //
+  // v6.6: nudge toward what the top 200 CAPTAIN (tools/fetch-elite.js `cap`
+  // share). Bounded (max +30%) so it breaks near-ties in favour of the
+  // managers who are actually winning gameweeks, never a real xP gap.
+  const capLift = (p) => {
+    const share = VG.elite && VG.elite.players && VG.elite.players[p.id] ? (VG.elite.players[p.id].cap || 0) : 0;
+    return 1 + Math.min(0.30, (VG.MODEL.captainEliteWeight || 0) * share);
+  };
   const attackers = pool.filter(p => p.positionId === 3 || p.positionId === 4);
   const ranked = (attackers.length ? attackers : pool.filter(p => p.positionId !== 1))
-    .sort((a, b) => (b[key] || 0) - (a[key] || 0));
+    .sort((a, b) => (b[key] || 0) * capLift(b) - (a[key] || 0) * capLift(a));
   return ranked.slice(0, 2);
 };
 
@@ -595,7 +603,13 @@ VG.MODEL = {
   ceiling: true,               // premium captaincy ceiling multiplier
   benchWeight: 0.1,            // ILP: a bench player's xP counts 10% (auto-subs only)
   captainWeight: 1.0,          // ILP: the captain's xP counts once more
-  eliteWeight: 0.3            // top-200 managers' starting share last GW (tools/fetch-elite.js); 0 = off
+  eliteWeight: 0.3,            // top-200 managers' starting share last GW (tools/fetch-elite.js); 0 = off
+  captainEliteWeight: 0.25,    // top-200 captain share nudge in captain selection (0 = pure xP)
+  // Residual-bias correction by position x price band, re-fitted weekly by
+  // tools/autotune.js on finished GWs (the model historically under-projects
+  // the £6.5-8.5m band). Multipliers, clamped to [0.85, 1.2]; 1 = no change.
+  biasBands: [5.5, 7.0, 9.0],  // £m thresholds -> 4 bands: <5.5, 5.5-7, 7-9, 9+
+  bias: { 1: [1, 1, 1, 1], 2: [1, 1, 1, 1], 3: [1, 1, 1, 1], 4: [1, 1, 1, 1] }
 };
 
 // Team attack/defence indices (1.0 = league average) from finished results
@@ -982,7 +996,18 @@ VG.computeFixtureXP = (pid, oppTeamId, isHome, fdr) => {
   // on. Bounded so it reorders close calls without distorting xP levels.
   const eliteShare = VG.elite && VG.elite.players && VG.elite.players[pid] ? VG.elite.players[pid].start : 0;
   const eliteMult = VG.elite ? Math.min(1.25, Math.max(0.9, 1 + (M.eliteWeight || 0) * 3 * (eliteShare - 0.1))) : 1.0;
-  const totalXPFinal = Math.max(totalXP * ceilingMult * eliteMult, 0.1);
+  // Residual-bias correction by position x price band (weekly autotune fit):
+  // the channel model under-projects the £6.5-8.5m band and some positions.
+  // Apply AFTER the level multipliers, clamped so a bad fit can't dominate.
+  let biasMult = 1.0;
+  const biasRow = M.bias && M.bias[pos];
+  if (biasRow) {
+    // now_cost is in tenths of £m; the published bands are in £m.
+    const priceM = (p.now_cost || 0) / 10;
+    const band = priceM < M.biasBands[0] ? 0 : priceM < M.biasBands[1] ? 1 : priceM < M.biasBands[2] ? 2 : 3;
+    biasMult = Math.max(0.85, Math.min(1.2, biasRow[band] || 1));
+  }
+  const totalXPFinal = Math.max(totalXP * ceilingMult * eliteMult * biasMult, 0.1);
 
   return {
     xp: totalXPFinal,

@@ -437,6 +437,50 @@ check("captain candidates fall back when no attacker exists", (() => {
   delete VG.players[90004];
   return caps.length === 1 && caps[0].id === 90004;
 })());
+// v6.6: captaincy follows what the top 200 actually captain, bounded so it
+// only breaks genuine near-ties.
+check("captain selection follows the top-200 captain share in a near-tie", (() => {
+  VG.players[92001] = { id: 92001, element_type: 3, status: "a" };
+  VG.players[92002] = { id: 92002, element_type: 4, status: "a" };
+  VG.elite = { players: { 92001: { cap: 0, start: 0.5 }, 92002: { cap: 0.9, start: 0.5 } } };
+  const xi = [{ id: 92001, positionId: 3, totalXP: 6.0 }, { id: 92002, positionId: 4, totalXP: 5.8 }];
+  const nearTie = VG.topCaptainCandidates(xi, "totalXP")[0].id;
+  const clearLead = VG.topCaptainCandidates([{ id: 92001, positionId: 3, totalXP: 9.0 }, { id: 92002, positionId: 4, totalXP: 5.8 }], "totalXP")[0].id;
+  VG.elite = null;
+  delete VG.players[92001]; delete VG.players[92002];
+  return nearTie === 92002 && clearLead === 92001;
+})());
+// v6.6: residual-bias correction by position x price band.
+check("price-band bias scales xP and clamps at 1.2", (() => {
+  const id = 91001;
+  VG.players[id] = {
+    id, element_type: 3, team: 2, minutes: 900, starts: 10, goals_scored: 3, assists: 3,
+    clean_sheets: 2, saves: 0, bonus: 5, yellow_cards: 1, red_cards: 0, own_goals: 0,
+    penalties_missed: 0, points_per_game: "5.0", form: "5.0", bps: 100, influence: "0.0",
+    creativity: "0.0", threat: "0.0", expected_goals: "3.0", expected_assists: "3.0",
+    expected_goal_involvements: "6.0", expected_goals_conceded: "0.0", expected_goals_per_90: "0.3",
+    expected_assists_per_90: "0.3", clean_sheets_per_90: "0.2", defensive_contribution_per_90: "0.0",
+    ep_next: "4.0", value_form: "0.0", now_cost: 65, code: id, status: "a", chance_of_playing_next_round: 100
+  };
+  const savedBias = JSON.parse(JSON.stringify(VG.MODEL.bias));
+  VG._projGW = 10;
+  const plain = VG.computeFixtureXP(id, 10, true, 3).xp;
+  VG.MODEL.bias[3][1] = 1.15;
+  const boosted = VG.computeFixtureXP(id, 10, true, 3).xp;
+  VG.MODEL.bias[3][1] = 5; // clamps to 1.2
+  const clamped = VG.computeFixtureXP(id, 10, true, 3).xp;
+  VG.MODEL.bias = savedBias; VG._projGW = null; delete VG.players[id];
+  return Math.abs(boosted / plain - 1.15) < 0.02 && Math.abs(clamped / plain - 1.2) < 0.02;
+})());
+check("autotune bias fitter learns under-projection with a sample floor", (() => {
+  const { fitBias } = require("../tools/autotune.js");
+  const row = (pos, price, proj, act) => ({ pos, price, proj, act, actMins: 90, own: 5, minsSoFar: 900 });
+  const rows = [];
+  for (let i = 0; i < 200; i++) rows.push(row(3, 6.5, 2, 3));  // MID £6.5 band, 50% low
+  for (let i = 0; i < 10; i++) rows.push(row(4, 10.5, 2, 6));  // FWD band, below the floor
+  const b = fitBias(rows);
+  return b[3][1] > 1.05 && b[3][1] <= 1.18 && b[4][3] === 1;
+})());
 check("Strategy tab surfaces the self-learning loop", (() => {
   VG.modelParams = { updated: "2026-12-04", gws: [1, 13], meanRho: 0.504, meanRhoEpNext: 0.438, teamPoints: 807, avgManagerPoints: 687, params: { marketWeight: 0.7 } };
   VG.review = { totals: { advice: 765, manager: 520, top200: 817.2, average: 637 }, weeks: [{ gw: 2 }, { gw: 13 }] };

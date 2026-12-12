@@ -1,4 +1,4 @@
-# VibeGaffer v6.5.0
+# VibeGaffer v6.6.0
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.6.0 | - | Engine depth from the review. (1) Residual-bias correction by position x price band: the weekly autotune now fits (actual - projected) on the fit window, shrinks by sample size, clamps to [0.88, 1.18] and publishes the table only if the held-out GWs do not get worse — aimed squarely at the long-standing £6.5-8.5m under-projection. (2) Captaincy learns from the top 200: the captain pick is nudged (max +30%) toward the top-200 captain share so near-ties follow the managers winning gameweeks, without letting a small xP gap be overridden. Both are re-fitted weekly and visible in the Strategy tab. |
 | v6.5.0 | - | Captaincy is now a ceiling bet: defenders no longer lead the armband (the review caught captaining a defender for 1 point in GW12), so MID/FWD candidates are chosen first with a safe fallback. The Copilot's transfer action now also saves the best XI, bench order and captain for the new squad in one go, and a lineup failure no longer hides transfers that already went through. The Strategy tab gains a "Self-Learning Engine" card (weekly re-fit rho vs FPL ep_next, followed-advice totals vs manager/average/top 200, top-200 template signal), and the autotune grid can now search beyond the market weight where it had saturated. |
 | v6.4.0 | - | Transfers always respect FPL's max-3-per-club rule (the API rejected batches with transfer_team_limit_reached), the Copilot validates every batch before sending (owned outs, 15 players, positions, club limit) and reports a readable reason instead of a 400, and the Transfer Plan labels a player bought earlier in the plan as "(bought in plan)" so it never reads as selling someone you don't own. |
 | v6.3.0 | - | FPL Copilot uses the page's own signed-in session for FPL API calls (it ran read-only before) and shows why if sign-in is not detected; the weekly report lists the starting XI and bench order; a squad with three or more non-playing players plays the Wildcard before Triple Captain or Bench Boost (followed-advice season 603 to 633). |
