@@ -50,6 +50,7 @@ VG.init = async () => {
     VG.loadUnderstat(); // Optional , loads in background, non-blocking
     VG.loadSetPieceData(); // Optional , bundled set-piece takers (non-blocking)
     VG.loadRecentForm(); // Optional , last-5-GW rotation-risk signal (non-blocking)
+    VG.loadReview(); // Optional, weekly self-review report (non-blocking)
     const gwSel = el("gameweek");
     gwSel.innerHTML = "";
     for (let i = 1; i <= 38; i++) {

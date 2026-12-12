@@ -110,11 +110,18 @@ VG.injuryNews = () => {
 };
 
 // Top 2 non-GK captain candidates by xP key ("totalXP" or "gwXP")
-VG.topCaptainCandidates = (starting, key = "totalXP") =>
-  (starting || [])
-    .filter(p => p.positionId !== 1 && VG.isAvailable(p))
-    .sort((a, b) => (b[key] || 0) - (a[key] || 0))
-    .slice(0, 2);
+VG.topCaptainCandidates = (starting, key = "totalXP") => {
+  const pool = (starting || []).filter(p => VG.isAvailable(p));
+  // Captaincy is a CEILING bet, not a mean bet. A defender can top a mean-xP
+  // table on steady clean sheets + DEFCON but has almost no haul ceiling; the
+  // review caught the engine captaining Vuskovic (DEF) for 1 point in GW12.
+  // Pick from attackers (MID/FWD) when any is projected; fall back to other
+  // outfielders only when the squad has no attacker at all.
+  const attackers = pool.filter(p => p.positionId === 3 || p.positionId === 4);
+  const ranked = (attackers.length ? attackers : pool.filter(p => p.positionId !== 1))
+    .sort((a, b) => (b[key] || 0) - (a[key] || 0));
+  return ranked.slice(0, 2);
+};
 
 // Probability of reaching a count threshold when events follow a Poisson rate.
 // Used for DEFCON, whose official two-point award is a match-level threshold.
@@ -4239,7 +4246,43 @@ VG.TIPS = [
 VG.render.tips = (result, allXP, fixtures, gw) => {
   let html = '';
 
-  // ── Watchlist (v5.8, FFix/FPL Review idea) — players you're monitoring ──
+  // ── Self-learning engine: what it has learned from real results ──────
+  // The weekly loop (tools/autotune.js + tools/review.js + fetch-elite) re-fits
+  // constants on finished GWs and tracks the top-200 managers; this card makes
+  // that visible instead of hidden in JSON.
+  html += '<div class="section-title" style="margin-top:4px;">Self-Learning Engine</div>';
+  html += '<div class="strategy-grid">';
+  const mp = VG.modelParams;
+  if (mp && mp.params) {
+    const rho = mp.meanRho != null ? Number(mp.meanRho).toFixed(3) : '?';
+    const rhoEp = mp.meanRhoEpNext != null ? Number(mp.meanRhoEpNext).toFixed(3) : '?';
+    const params = Object.keys(mp.params).map(k => `${VG.esc(k)}=${VG.esc(String(mp.params[k]))}`).join(', ') || 'defaults';
+    html += `<div class="strategy-card"><div class="strategy-header"><span class="strategy-name">Model re-fit</span></div>`;
+    html += `<div class="strategy-desc">Last refit ${VG.esc(mp.updated || '?')} over GW${VG.esc(String((mp.gws || [])[0] ?? '?'))}-${VG.esc(String((mp.gws || [])[1] ?? '?'))}. Rank accuracy ρ ${VG.esc(rho)} vs FPL ep_next ${VG.esc(rhoEp)}.</div>`;
+    html += `<div class="strategy-stats"><div class="strategy-stat"><span class="label">Params</span><span class="value" style="font-size:0.72rem;">${params}</span></div>`;
+    html += `<div class="strategy-stat"><span class="label">Team pts</span><span class="value">${VG.esc(String(mp.teamPoints ?? '?'))}</span></div>`;
+    html += `<div class="strategy-stat"><span class="label">Avg mgr</span><span class="value">${VG.esc(String(mp.avgManagerPoints ?? '?'))}</span></div></div></div>`;
+  } else {
+    html += `<div class="strategy-card"><div class="strategy-header"><span class="strategy-name">Model re-fit</span></div><div class="strategy-desc">Waiting for the weekly autotune to publish new constants.</div></div>`;
+  }
+  if (VG.review && VG.review.totals) {
+    const t = VG.review.totals;
+    const w = VG.review.weeks || [];
+    const span = w.length ? `GW${w[0].gw}-${w[w.length - 1].gw}` : '';
+    html += `<div class="strategy-card"><div class="strategy-header"><span class="strategy-name">Followed-advice season</span></div>`;
+    html += `<div class="strategy-desc">${VG.esc(span)}: advice ${VG.esc(String(t.advice))} · your team ${VG.esc(String(t.manager))} · average ${VG.esc(String(t.average))} · top 200 ${VG.esc(String(t.top200))}.</div>`;
+    html += `<div class="strategy-stats"><div class="strategy-stat"><span class="label">vs average</span><span class="value" style="color:${t.advice >= t.average ? '#00ff87' : '#ef4444'};">${t.advice >= t.average ? '+' : ''}${VG.esc(String(Math.round(t.advice - t.average)))}</span></div>`;
+    html += `<div class="strategy-stat"><span class="label">vs top 200</span><span class="value" style="color:${t.advice >= t.top200 ? '#00ff87' : '#ef4444'};">${VG.esc(String(Math.round(t.advice - t.top200)))}</span></div></div></div>`;
+  }
+  if (VG.elite && VG.elite.players) {
+    const top = Object.entries(VG.elite.players).sort((a, b) => (b[1].own || 0) - (a[1].own || 0)).slice(0, 3)
+      .map(([id, v]) => `${VG.esc(VG.playerName(VG.players[id]) || '#' + id)} ${VG.esc(String(Math.round((v.own || 0) * 100)))}%`).join(', ');
+    html += `<div class="strategy-card"><div class="strategy-header"><span class="strategy-name">Top-200 signal</span></div>`;
+    html += `<div class="strategy-desc">GW${VG.esc(String(VG.elite.gw || '?'))} starting share, weighted into projections (eliteWeight ${VG.esc(String(VG.MODEL.eliteWeight))}). Template: ${top || '—'}.</div></div>`;
+  }
+  html += '</div>';
+
+  // ── Watchlist (v5.8, FFix/FPL Review idea) - players you're monitoring ──
   // localStorage-backed so it survives reloads. Render always (even with no
   // squad analysed yet) so the Strategy tab is useful from first load.
   if (allXP && allXP.length) {

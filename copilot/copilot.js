@@ -368,6 +368,18 @@
     await refresh();
   }
 
+  // A transfer changes the squad, so the best XI, bench order and captain must
+  // be re-saved for THAT squad in the same action. The panel used to make
+  // transfers and leave the lineup untouched until a separate click.
+  async function transfersAndLineup(auto = false) {
+    await makeTransfers(auto);
+    const L = state.lineup;
+    if (!L || L.error) return;
+    if (L.same) { toast('Transfers made; lineup already best.'); return; }
+    await applyLineup(auto ? 'autopilot' : 'manual');
+    toast('Transfers made; XI, bench and captain updated.');
+  }
+
   // The weekly autopilot, while any FPL page is open:
   //  - transfers and chips only inside the last `autoWindowH` hours before the
   //    deadline (late team news counts), at most once per GW each;
@@ -563,9 +575,15 @@
         else if (P.transfers.length) { await makeTransfers(true); did.push(`${P.transfers.length} transfer(s)`); }
         const L2 = state.lineup;
         if (L2 && !L2.error) {
-          if (P.teamChip) { await applyLineup('weekly', P.teamChip); did.push(P.teamChip); }
-          else if (!L2.same) { await applyLineup('weekly'); did.push('lineup'); }
-          else did.push('lineup already best');
+          // A lineup failure must not hide the transfers that already went
+          // through, so report it in-line instead of failing the whole step.
+          try {
+            if (P.teamChip) { await applyLineup('weekly', P.teamChip); did.push(P.teamChip); }
+            else if (!L2.same) { await applyLineup('weekly'); did.push('lineup'); }
+            else did.push('lineup already best');
+          } catch (e) {
+            did.push('lineup failed: ' + e.message);
+          }
         }
         return { did };
       });
@@ -811,7 +829,7 @@
         case 'refresh': return refresh();
         case 'weekly': return weeklyRun();
         case 'lineup': return applyLineup('manual');
-        case 'transfers': return makeTransfers();
+        case 'transfers': return transfersAndLineup();
         case 'chip': return playChipSquad();
         case 'teamchip': return applyLineup('manual', t.dataset.chip);
       }

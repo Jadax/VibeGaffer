@@ -415,6 +415,37 @@ check("topCaptainCandidates filters unavailable players", (() => {
   if (VG.players[best.id] && origStatus !== undefined) VG.players[best.id].status = origStatus;
   return safe;
 })());
+// v6.5: captaincy is a ceiling bet. A defender can top a mean-xP table on
+// clean sheets + DEFCON but has no haul ceiling — the review caught the engine
+// captaining Vuskovic (DEF) for 1 point in GW12. Attackers must lead.
+check("captain candidates skip defenders even when a DEF tops xP", (() => {
+  const xi = [
+    { id: 90001, positionId: 2, totalXP: 20, name: "DEF" },
+    { id: 90002, positionId: 3, totalXP: 6, name: "MID" },
+    { id: 90003, positionId: 4, totalXP: 5, name: "FWD" }
+  ];
+  [90001, 90002, 90003].forEach(p => { VG.players[p.id] = { ...VG.players[p.id], id: p.id, element_type: p.positionId, status: "a" }; });
+  const caps = VG.topCaptainCandidates(xi, "totalXP");
+  const ok = caps.length === 2 && caps[0].id === 90002 && caps[1].id === 90003;
+  [90001, 90002, 90003].forEach(p => delete VG.players[p.id]);
+  return ok;
+})());
+check("captain candidates fall back when no attacker exists", (() => {
+  const xi = [{ id: 90004, positionId: 2, totalXP: 12, name: "DEF" }];
+  VG.players[90004] = { id: 90004, element_type: 2, status: "a" };
+  const caps = VG.topCaptainCandidates(xi, "totalXP");
+  delete VG.players[90004];
+  return caps.length === 1 && caps[0].id === 90004;
+})());
+check("Strategy tab surfaces the self-learning loop", (() => {
+  VG.modelParams = { updated: "2026-12-04", gws: [1, 13], meanRho: 0.504, meanRhoEpNext: 0.438, teamPoints: 807, avgManagerPoints: 687, params: { marketWeight: 0.7 } };
+  VG.review = { totals: { advice: 765, manager: 520, top200: 817.2, average: 637 }, weeks: [{ gw: 2 }, { gw: 13 }] };
+  const html = VG.render.tips(null, allXP, fixtures, 1);
+  VG.modelParams = null; VG.review = null;
+  return typeof html === "string" && html.includes("Self-Learning Engine") &&
+    html.includes("Model re-fit") && html.includes("Followed-advice season") &&
+    html.includes("0.504") && html.includes("765");
+})());
 
 section("Regressions");
 const captainReason = VG.getCaptainReasoning({

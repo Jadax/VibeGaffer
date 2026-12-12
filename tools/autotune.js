@@ -22,12 +22,12 @@ const GRID = {
   startK: [2, 3, 5],
   teamK: [2, 4, 8],
   xgWeight: [0.5, 0.65, 0.8],
-  marketWeight: [0.3, 0.5, 0.7],
+  marketWeight: [0.3, 0.5, 0.7, 0.85],
   cameoPrior: [0.15, 0.25, 0.35],
   bonusK: [3, 6, 12],
   dcK: [2, 4, 8],
   gaDispersion: [6, 11, 20],
-  eliteWeight: [0, 0.15, 0.3],
+  eliteWeight: [0, 0.15, 0.3, 0.45],
   benchWeight: [0.05, 0.1, 0.2]
 };
 

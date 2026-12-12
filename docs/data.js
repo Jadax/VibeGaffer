@@ -245,6 +245,19 @@ VG.loadElite = async () => {
   return null;
 };
 
+// Weekly self-review (tools/review.js): the followed-advice season vs the
+// manager, the field average and the top 200, plus per-GW lessons. Read-only
+// reporting data for the Strategy tab's "Self-Learning Engine" card.
+VG.loadReview = async () => {
+  try {
+    const r = await fetch("data/review.json", { cache: "no-cache" });
+    const j = r.ok ? await r.json() : null;
+    if (j && j.totals) { VG.review = j; return j; }
+  } catch (e) { console.warn("[VG] Review data unavailable (optional):", e.message); }
+  VG.review = null;
+  return null;
+};
+
 VG.loadRecentForm = async () => {
   VG.recentFormLoaded = true;
   try {
