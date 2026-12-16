@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-11",
+ "updated": "2026-12-16",
  "entry": 2769173,
  "totals": {
-  "advice": 810,
-  "manager": 569,
-  "top200": 884.1,
-  "average": 685
+  "advice": 865,
+  "manager": 648,
+  "top200": 958.3,
+  "average": 740
  },
  "weeks": [
   {
@@ -282,6 +282,27 @@
     "Cards in the advised XI: Palmer.",
     "Hauls the model did not see: Caicedo 16 (ranked 190), Cunha 14 (ranked 81), Hume 14 (ranked 116), Mateta 13 (ranked 215), Yeremy 12 (ranked 115), O'Reilly 11 (ranked 264).",
     "Price calls weak: 4 of 20 right."
+   ]
+  },
+  {
+   "gw": 15,
+   "advice": 55,
+   "manager": 79,
+   "top200": 74.14,
+   "average": 55,
+   "captain": "Haaland",
+   "chip": null,
+   "transfers": [
+    [
+     "Palmer",
+     "Barnes"
+    ]
+   ],
+   "lessons": [
+    "1 advised starter did not play: Van Hecke.",
+    "Hauls the model did not see: Alysson 13 (ranked 122), Mateta 13 (ranked 138), Ndoye 13 (ranked 192), Fernandez-Pardo 13 (ranked 316), Kelleher 11 (ranked 73).",
+    "FWD under-projected: 2.4 vs 3 per player.",
+    "Price calls weak: 9 of 29 right."
    ]
   }
  ]
