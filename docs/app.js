@@ -566,7 +566,10 @@ VG._matchWinProbs = (teamId, oppTeamId) => {
       const isThisHome = matchOdds.home === tShort;
       const win = isThisHome ? pH : pA;
       const lose = isThisHome ? pA : pH;
-      return { win, lose, oppWin: lose, source: "bookmaker" };
+      // The market's goals line (over/under) tells us how open the game is —
+      // 1X2 alone can't (a 1.22 favourite can be in a 2.5 or a 3.5 goal game).
+      const line = matchOdds.totals && +matchOdds.totals.point;
+      return { win, lose, oppWin: lose, total: line > 0 ? line : null, source: "bookmaker" };
     }
   }
   return null;
@@ -725,7 +728,11 @@ VG.fixtureLambdas = (teamId, oppId, isHome) => {
 
   const mkt = VG._matchWinProbs(teamId, oppId);
   if (mkt && VG.MODEL.marketWeight > 0) {
-    const total = gf + ga;
+    let total = gf + ga;
+    // Blend toward the market's goals line when the bookmaker posted one:
+    // the 1X2 split alone kept our own (often flat) goal total, so big
+    // favourites like MCI vs HUL (market 3.5 goals) were projected at 2.75.
+    if (mkt.total > 0) total = (1 - VG.MODEL.marketWeight) * total + VG.MODEL.marketWeight * mkt.total;
     const target = mkt.win - mkt.lose;
     let lo = 0.05, hi = 0.95;
     for (let i = 0; i < 30; i++) {
@@ -2410,6 +2417,11 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
   constraints = constraints || {};
 
   const currentIds = new Set(currentSquad.map(p => p.element));
+  // A free transfer is an asset: spending it on a ~1 xP gain over the whole
+  // horizon is negative EV (top managers average <0.5 transfers a GW and
+  // hoard for real upgrades). The default bar scales with the horizon;
+  // an explicit constraints.minXP still overrides it.
+  const minGain = constraints.minXP != null ? constraints.minXP : Math.max(1.0, 0.35 * nGWs);
   // Live per-club counts for the FPL max-3 rule. Transfers in/out update them
   // as they are applied, so selling one Manchester City player frees a slot.
   const teamCount = {};
@@ -2455,7 +2467,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
       p.price <= cPrice + bank + 0.1 &&
-      p.totalXP > cXP.totalXP + (constraints.minXP != null ? constraints.minXP : 1.0)
+      p.totalXP > cXP.totalXP + minGain
     ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
 
     if (upgrades.length > 0) {
@@ -2649,7 +2661,7 @@ VG.planSquad = (picks, allXP, bank, freeTransfers, gw, horizon, constraints, chi
   const starting11 = gwPicks[0]?.starting || allSquad.slice(0, 11);
   const bench4 = gwPicks[0]?.bench || allSquad.slice(11, 15);
   const gotCap = gwPicks[0]?.gotCap || VG.topCaptainCandidates(starting11, "totalXP");
-  const chips = VG.evaluateChips(allSquad, gwPicks, VG.allFixtures, chipOpts);
+  const chips = VG.evaluateChips(allSquad, gwPicks, VG.allFixtures, Object.assign({}, chipOpts, { allXP }));
   return {
     ...transferResult, chipAdvice: chips, starting: starting11, bench: bench4,
     totalCost: +allSquad.reduce((s, p) => s + (p.price || 0), 0).toFixed(1),
@@ -2658,6 +2670,23 @@ VG.planSquad = (picks, allXP, bank, freeTransfers, gw, horizon, constraints, chi
     gwTotalXP: gwPicks[0]?.gwTotalXP || 0,
     mode: "transfer", gotCap, gwPicks, squad: allSquad
   };
+};
+
+// Free Hit value for one GW: the gain between the best XI you could field with
+// a free 15 (same squad value) and the best XI your real squad can field that
+// week. This is what makes "use it or lose it" chip advice honest when there is
+// no blank or double gameweek in the window.
+VG.freeHitGain = (squad, allXP, fixtures, gw) => {
+  if (!squad || squad.length < 11 || !allXP || !allXP.length || !fixtures) return { gain: 0, ownXP: 0, fhXP: 0 };
+  const value = squad.reduce((s, p) => s + (p.price || 0), 0);
+  // Floor at £84m: the greedy draft needs a feasible bench budget, and a real
+  // FPL squad's value is ~£100m anyway.
+  const budget = Math.min(105, Math.max(84, value + 1.0));
+  const ownPick = VG.computePerGWPicks(squad, gw, fixtures);
+  const ownXP = (ownPick && ownPick.gwTotalXP) || 0;
+  const best = VG.optimizeDraft(allXP, budget, fixtures, gw, 1, { key: "gwXP" });
+  const fhXP = (best && best.gwPicks && best.gwPicks[0] && best.gwPicks[0].gwTotalXP) || 0;
+  return { gain: +Math.max(0, fhXP - ownXP).toFixed(2), ownXP: +ownXP.toFixed(2), fhXP: +fhXP.toFixed(2) };
 };
 
 // ── Chip Engine: multi-GW lookahead with DGW/BGW detection ──────────────
@@ -2783,6 +2812,16 @@ VG.evaluateChips = (squad, gwPicks, fixtures, opts = {}) => {
     if (isDGW && dgwTeams.length >= 6) {
       fhScore = Math.max(fhScore, 25 + dgwTeams.length * 5);
     }
+    // Real Free Hit value even without a blank/double: how much better is a
+    // free 15 (same squad value) than the best XI the real squad can field
+    // that week? 6 xP of gain clears the FH threshold. This is what lets the
+    // "use it or lose it" window advice be honest before GW19.
+    let fhGain = 0;
+    const fhPool = opts.allXP || VG.allXP;
+    if (fhPool && fhPool.length > 50) {
+      try { fhGain = VG.freeHitGain(squad, fhPool, fixtures, gw).gain; } catch (e) { fhGain = 0; }
+    }
+    if (fhGain > 0) fhScore = Math.max(fhScore, fhGain * 6);
 
     return {
       gw,
@@ -2791,6 +2830,7 @@ VG.evaluateChips = (squad, gwPicks, fixtures, opts = {}) => {
       bbScore: +bbScore.toFixed(1),
       wcScore: +wcScore.toFixed(1),
       fhScore: +fhScore.toFixed(1),
+      fhGain,
       capName: cap?.name || "",
       capGWXP,
       capIsDGW,
@@ -2858,13 +2898,17 @@ VG.evaluateChips = (squad, gwPicks, fixtures, opts = {}) => {
       bestGW: fhBest.gw,
       score: fhBest.fhScore,
       reason: fhBest.fhScore >= FH_THRESHOLD
-        ? `GW${fhBest.gw}: ${fhBest.isBGW ? "Blank GW, many teams out" : `DGW with ${fhBest.dgwTeams?.length || 0} double teams`}`
+        ? (fhBest.fhGain >= 5
+            ? `GW${fhBest.gw}: Free Hit adds ~${fhBest.fhGain.toFixed(1)} xP over your best XI that week`
+            : `GW${fhBest.gw}: ${fhBest.isBGW ? "Blank GW, many teams out" : `DGW with ${fhBest.dgwTeams?.length || 0} double teams`}`)
         : `No BGW/DGW trigger, save for a Blank Gameweek`,
       tip: fhBest.fhScore < FH_THRESHOLD
         ? "FH lets you pick any 15 players for one week. Best on BGWs. Also powerful in GW38 for differential sprint to win mini-league."
-        : fhBest.isBGW
-          ? "Blank Gameweek, use FH to field 11 without hits"
-          : `Double Gameweek — load up on the ${fhBest.dgwTeams?.length || 0} doubling teams`
+        : fhBest.fhGain >= 5
+          ? "One-week squad only: it reverts after the GW. Check the Free Hit XI before confirming."
+          : fhBest.isBGW
+            ? "Blank Gameweek, use FH to field 11 without hits"
+            : `Double Gameweek — load up on the ${fhBest.dgwTeams?.length || 0} doubling teams`
     },
     gwScores
   }, gwScores, fixtures, opts);
@@ -2954,8 +2998,8 @@ VG._applyChipWindow = (advice, gwScores, fixtures, opts = {}) => {
     }
   }
   if (open.includes("free_hit") && !advice.free_hit.recommend && urgent) {
-    const b = pick("free_hit", g => g.deadCount * 3 + g.badFixCount);
-    plan("free_hit", b, `Use it or lose it: ${left}`, "Play Free Hit in the week your own squad looks weakest.");
+    const b = pick("free_hit", g => (g.fhScore || 0) + g.deadCount * 3 + g.badFixCount);
+    plan("free_hit", b, `Use it or lose it: ${left}` + (b && b.fhGain >= 3 ? ` — best Free Hit week ~${b.fhGain.toFixed(1)} xP over your XI` : ""), "Play Free Hit in the week your own squad looks weakest.");
   }
   return advice;
 };

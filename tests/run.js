@@ -353,6 +353,43 @@ const tcDgwPicks = [{ gw: 1, gotCap: [{ id: 1, name: "Test Mgr", gwXP: 6.0, gwFD
 const tcDgw = VG.evaluateChips(draft.squad, tcDgwPicks, tcDgwFixtures).triple_captain;
 check("DGW TC recommendation claims a double gameweek", tcDgw.recommend && /Double Gameweek/i.test(tcDgw.tip));
 
+// v6.7: Free Hit value is measured, not guessed: a free 15 from the same
+// squad value vs the best XI the real squad can field that week.
+check("freeHitGain is positive for a deliberately weak squad", (() => {
+  const need = { 1: 2, 2: 5, 3: 5, 4: 3 };
+  const weak = Object.keys(need).reduce((acc, pos) => acc.concat(
+    [...allXP].filter(p => p.positionId === +pos && VG.isAvailable(p)).sort((a, b) => a.totalXP - b.totalXP).slice(0, need[pos])
+  ), []);
+  const g = VG.freeHitGain(weak, allXP, fixtures, 16);
+  return weak.length === 15 && g.gain > 5 && g.fhXP > g.ownXP;
+})());
+check("Free Hit chip triggers on the measured gain without a BGW/DGW", (() => {
+  const need = { 1: 2, 2: 5, 3: 5, 4: 3 };
+  const weak = Object.keys(need).reduce((acc, pos) => acc.concat(
+    [...allXP].filter(p => p.positionId === +pos && VG.isAvailable(p)).sort((a, b) => a.totalXP - b.totalXP).slice(0, need[pos])
+  ), []);
+  const picks = [VG.computePerGWPicks(weak, 16, fixtures)];
+  const adv = VG.evaluateChips(weak, picks, fixtures, { allXP, chipsAvailable: ["free_hit"], windowEnd: 19 });
+  return adv.free_hit.recommend && /Free Hit adds/.test(adv.free_hit.reason);
+})());
+// v6.7: the default free-transfer bar scales with the horizon — a marginal
+// upgrade shouldn't burn a FT; constraints.minXP can still override.
+check("transfer bar scales with the horizon (marginal move blocked)", (() => {
+  const added = [];
+  const mk = (id, pos, team, xp, price) => {
+    VG.players[id] = { id, element_type: pos, team, status: "a", web_name: "P" + id, now_cost: price * 10 };
+    added.push(id);
+    return { id, positionId: pos, teamId: team, totalXP: xp, price, position: VG.POSITIONS[pos], name: "P" + id, status: "a" };
+  };
+  const squad = [{ element: 8301, selling_price: 45 }, { element: 8302, selling_price: 45 }];
+  mk(8301, 2, 1, 10, 4.5); mk(8302, 3, 1, 10, 4.5);
+  const pool = [mk(8301, 2, 1, 10, 4.5), mk(8302, 3, 1, 10, 4.5), mk(7301, 2, 5, 11.3, 4.5)];
+  const longH = VG.optimizeTransfers(squad, pool, 0.5, 1, 1, 6, {});
+  const shortH = VG.optimizeTransfers(squad, pool, 0.5, 1, 1, 3, {});
+  added.forEach(id => delete VG.players[id]);
+  return longH.transfersIn.length === 0 && shortH.transfersIn.length === 1;
+})());
+
 // v5.17: user-tunable transfer constraints (FFHub "transfer preferences" idea).
 check("validTransfer honours avoidTeams", (() => {
   const p = { teamId: 2, price: 6.0, positionId: 3, eo: 40 };
@@ -1583,6 +1620,25 @@ check("goals conceded cost defenders points but not midfielders", (() => {
     const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     check("team attack/defence indices centre on the league average", Math.abs(avg(atts) - 1) < 0.15 && Math.abs(avg(defs) - 1) < 0.15);
     check("team indices actually separate teams (not flat)", Math.max(...atts) - Math.min(...atts) > 0.3);
+    // v6.7: the market goals line (over/under) is blended into the fixture
+    // total. 1X2 alone kept our flat model total, under-projecting big
+    // favourites in high-total games (MCI vs HUL: market 3.5 vs model 2.75).
+    check("fixture lambdas blend the market goals line", (() => {
+      const savedOdds = VG.oddsData, savedCache = VG._teamRatesCache;
+      const mciT = Object.values(VG.teams).find(t => t.short_name === "MCI");
+      const hulT = Object.values(VG.teams).find(t => t.short_name === "HUL");
+      if (!mciT || !hulT) { VG._teamRatesCache = savedCache; return true; }
+      const h2h = { home: 1.22, draw: 7.5, away: 11.32 };
+      VG._teamRatesCache = null; VG.oddsData = [{ home: "MCI", away: "HUL", h2h }];
+      const noLine = VG.fixtureLambdas(mciT.id, hulT.id, true);
+      const noLineTotal = noLine.gf + noLine.ga;
+      VG._teamRatesCache = null;
+      VG.oddsData = [{ home: "MCI", away: "HUL", h2h, totals: { point: 5.5 } }];
+      const withLine = VG.fixtureLambdas(mciT.id, hulT.id, true);
+      const withLineTotal = withLine.gf + withLine.ga;
+      VG.oddsData = savedOdds; VG._teamRatesCache = savedCache;
+      return withLineTotal > noLineTotal + 0.5;
+    })());
     check("negative binomial gives more clean sheets than Poisson at the same mean", VG._negBinPmf(1.39, 11, 0)[0] > Math.exp(-1.39));
     check("1 point per 3 saves is a Poisson floor, not saves/3.5*3", Math.abs(VG._poissonFloorDiv(3, 3) - 0.6646) < 0.002);
     // FPL pays 1 point per 3 saves. Pin the channel with a CONTROLLED keeper
