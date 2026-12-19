@@ -1,4 +1,4 @@
-# VibeGaffer v6.7.1
+# VibeGaffer v6.7.2
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.7.2 | - | Chip-window guard: a trigger recommendation whose week fell outside the current chip window was kept as-is, so the GW16 Copilot advised "Triple Captain GW21" while the first-half Triple Captain expires at GW19. Out-of-window trigger picks are now dropped and the window planner re-places the chip in view. |
 | v6.7.1 | - | The formation list was missing two FPL-legal shapes, 5-2-3 and 3-6-1, so the best-XI picker never considered them (a higher-xP third forward was benched behind a lower-xP midfielder) and the alternate-formations advice omitted them. All 9 legal shapes are now listed. |
 | v6.7.0 | - | Overhaul from the GW16 review. (1) The fixture model now blends the bookmaker goals total line (over/under) as well as 1X2, so high-total mismatches like MCI vs HUL no longer sit at a flat 2.75-goal projection. (2) Free Hit advice is measured, not guessed: a new `VG.freeHitGain` builds the best free 15 for the squad's value and compares its XI with your own best XI that week, so the "use it or lose it" window recommends the week the chip is actually worth points. (3) Transfer discipline: the default minimum upgrade bar now scales with the horizon (0.35 xP/GW, floor 1.0) so a free transfer isn't burned on a ~1-point move. |
 | v6.6.0 | - | Engine depth from the review. (1) Residual-bias correction by position x price band: the weekly autotune now fits (actual - projected) on the fit window, shrinks by sample size, clamps to [0.88, 1.18] and publishes the table only if the held-out GWs do not get worse — aimed squarely at the long-standing £6.5-8.5m under-projection. (2) Captaincy learns from the top 200: the captain pick is nudged (max +30%) toward the top-200 captain share so near-ties follow the managers winning gameweeks, without letting a small xP gap be overridden. Both are re-fitted weekly and visible in the Strategy tab. |

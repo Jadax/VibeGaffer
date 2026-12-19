@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FPL Copilot by VibeGaffer
 // @namespace    vibegaffer-copilot
-// @version      6.7.1
+// @version      6.7.2
 // @description  The VibeGaffer engine inside the FPL site: transfers, lineup, captain and chips for your real team, with an optional lineup autopilot.
 // @author       Tushant Sharma
 // @match        https://fantasy.premierleague.com/*
@@ -23,7 +23,7 @@
 (() => {
   'use strict';
   if (window.top !== window.self) return;
-  const VERSION = '6.7.1';
+  const VERSION = '6.7.2';
   const SITE = 'https://vibegaffer.astraiva.app';
   // FPL API calls go through the page's own fetch so they carry the signed-in
   // session. The sandbox's fetch did not, and v6.1 ran read-only for a
@@ -660,8 +660,10 @@
       const oShort = oppTeam.short_name;
 
       // 1. Understat forecast — free, per-fixture w/d/l probabilities.
+      // Skip a snapshot marked stale by loadUnderstat (older than 14 days): its
+      // forecasts belong to the wrong gameweeks. Bookmaker odds take over.
       const us = VG.understat;
-      if (us && Array.isArray(us.fixtures)) {
+      if (us && !us._staleDays && Array.isArray(us.fixtures)) {
         let best = null;
         const nowMs = Date.now();
         us.fixtures.forEach(f => {
@@ -801,7 +803,10 @@
       const home = enough ? Math.min(1.20, Math.max(1.0, homeGoals / fin.length / mu)) : 1.10;
       const away = enough ? Math.min(1.0, Math.max(0.80, awayGoals / fin.length / mu)) : 0.90;
 
-      let usTeams = (us && us.teams) || {};
+      // A stale Understat snapshot (fetchedAt > 14 days, marked by loadUnderstat
+      // as _staleDays) is ignored for team data: the FPL xG fallback is fresh
+      // because the bootstrap updates daily, while season results stay current.
+      let usTeams = (us && !us._staleDays && us.teams) || {};
       // Understat outage fallback (it went down 2 Nov 2026 and the empty fetch
       // ran the engine without team xG for two gameweeks): rebuild the same
       // npxG / npxGA per match from FPL's own Opta xG in the bootstrap.
@@ -3117,8 +3122,18 @@
           if (advice[k].recommend && advice[k].bestGW === gw0) advice[k] = { ...advice[k], recommend: false, bestGW: null };
         });
       }
-      // Chips the trigger rules already placed keep their week.
-      open.forEach(k => { if (advice[k].recommend && advice[k].bestGW) taken.add(advice[k].bestGW); });
+      // Chips the trigger rules already placed keep their week — but ONLY if that
+      // week is inside the current window. A trigger can pick a week past the
+      // expiry (the GW16 panel advised "Triple Captain GW21" on a 9.0 xP single
+      // fixture while the first-half TC expires at GW19). Drop out-of-window
+      // recommendations so the window planner below re-places the chip in view.
+      open.forEach(k => {
+        const a = advice[k];
+        if (a.recommend && a.bestGW) {
+          if (a.bestGW >= gw0 && a.bestGW <= windowEnd) taken.add(a.bestGW);
+          else advice[k] = { ...a, recommend: false, bestGW: null };
+        }
+      });
       const left = `${gwsLeft} GW${gwsLeft === 1 ? "" : "s"} before the GW${windowEnd} expiry`;
 
       if (open.includes("wildcard") && !advice.wildcard.recommend && urgent) {
@@ -5635,6 +5650,12 @@
         const r = await fetch("data/understat.json", { cache: "no-cache" });
         const j = r.ok ? await r.json() : null;
         if (j && j.players && j.teams) {
+          // Understat has been intermittently down since 2 Nov 2026; a stale file
+          // still carries team xG from weeks ago. Mark it when older than 14 days
+          // so the engine ignores the stale TEAM/forecast block and uses the fresh
+          // FPL xG fallback instead (season player priors stay usable).
+          const at = Date.parse(j.fetchedAt || "");
+          if (!isNaN(at) && Date.now() - at > 14 * 864e5) j._staleDays = Math.floor((Date.now() - at) / 864e5);
           VG.understat = j;
           Object.keys(j.players).forEach(pid => {
             const el = VG.players[pid];

@@ -186,6 +186,12 @@ VG.loadUnderstat = async () => {
     const r = await fetch("data/understat.json", { cache: "no-cache" });
     const j = r.ok ? await r.json() : null;
     if (j && j.players && j.teams) {
+      // Understat has been intermittently down since 2 Nov 2026; a stale file
+      // still carries team xG from weeks ago. Mark it when older than 14 days
+      // so the engine ignores the stale TEAM/forecast block and uses the fresh
+      // FPL xG fallback instead (season player priors stay usable).
+      const at = Date.parse(j.fetchedAt || "");
+      if (!isNaN(at) && Date.now() - at > 14 * 864e5) j._staleDays = Math.floor((Date.now() - at) / 864e5);
       VG.understat = j;
       Object.keys(j.players).forEach(pid => {
         const el = VG.players[pid];

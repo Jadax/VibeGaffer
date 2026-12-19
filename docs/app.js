@@ -523,8 +523,10 @@ VG._matchWinProbs = (teamId, oppTeamId) => {
   const oShort = oppTeam.short_name;
 
   // 1. Understat forecast — free, per-fixture w/d/l probabilities.
+  // Skip a snapshot marked stale by loadUnderstat (older than 14 days): its
+  // forecasts belong to the wrong gameweeks. Bookmaker odds take over.
   const us = VG.understat;
-  if (us && Array.isArray(us.fixtures)) {
+  if (us && !us._staleDays && Array.isArray(us.fixtures)) {
     let best = null;
     const nowMs = Date.now();
     us.fixtures.forEach(f => {
@@ -664,7 +666,10 @@ VG.teamRates = () => {
   const home = enough ? Math.min(1.20, Math.max(1.0, homeGoals / fin.length / mu)) : 1.10;
   const away = enough ? Math.min(1.0, Math.max(0.80, awayGoals / fin.length / mu)) : 0.90;
 
-  let usTeams = (us && us.teams) || {};
+  // A stale Understat snapshot (fetchedAt > 14 days, marked by loadUnderstat
+  // as _staleDays) is ignored for team data: the FPL xG fallback is fresh
+  // because the bootstrap updates daily, while season results stay current.
+  let usTeams = (us && !us._staleDays && us.teams) || {};
   // Understat outage fallback (it went down 2 Nov 2026 and the empty fetch
   // ran the engine without team xG for two gameweeks): rebuild the same
   // npxG / npxGA per match from FPL's own Opta xG in the bootstrap.
@@ -2980,8 +2985,18 @@ VG._applyChipWindow = (advice, gwScores, fixtures, opts = {}) => {
       if (advice[k].recommend && advice[k].bestGW === gw0) advice[k] = { ...advice[k], recommend: false, bestGW: null };
     });
   }
-  // Chips the trigger rules already placed keep their week.
-  open.forEach(k => { if (advice[k].recommend && advice[k].bestGW) taken.add(advice[k].bestGW); });
+  // Chips the trigger rules already placed keep their week — but ONLY if that
+  // week is inside the current window. A trigger can pick a week past the
+  // expiry (the GW16 panel advised "Triple Captain GW21" on a 9.0 xP single
+  // fixture while the first-half TC expires at GW19). Drop out-of-window
+  // recommendations so the window planner below re-places the chip in view.
+  open.forEach(k => {
+    const a = advice[k];
+    if (a.recommend && a.bestGW) {
+      if (a.bestGW >= gw0 && a.bestGW <= windowEnd) taken.add(a.bestGW);
+      else advice[k] = { ...a, recommend: false, bestGW: null };
+    }
+  });
   const left = `${gwsLeft} GW${gwsLeft === 1 ? "" : "s"} before the GW${windowEnd} expiry`;
 
   if (open.includes("wildcard") && !advice.wildcard.recommend && urgent) {

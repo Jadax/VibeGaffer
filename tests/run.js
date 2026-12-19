@@ -372,6 +372,22 @@ check("Free Hit chip triggers on the measured gain without a BGW/DGW", (() => {
   const adv = VG.evaluateChips(weak, picks, fixtures, { allXP, chipsAvailable: ["free_hit"], windowEnd: 19 });
   return adv.free_hit.recommend && /Free Hit adds/.test(adv.free_hit.reason);
 })());
+// v6.7.2: a chip trigger must never place a chip outside the current window.
+// The GW16 Copilot panel kept a TC trigger from GW21 ("Play GW21") while the
+// first-half Triple Captain expires at GW19 — advising a chip you can't play.
+check("chip window re-places a trigger that falls past the expiry", (() => {
+  const gwScores = [16, 17, 18, 19, 20, 21].map(gw => ({
+    gw, tcScore: gw === 21 ? 85 : 0, bbScore: 0, wcScore: 0, fhScore: 0,
+    capName: "Test", capGWXP: gw === 21 ? 9 : 6, capIsDGW: false, capFDR: 2,
+    benchXP: 0, benchDGWCount: 0, injuredCount: 0, deadCount: 0, badFixCount: 0
+  }));
+  const advice = {
+    triple_captain: { recommend: true, bestGW: 21, score: 85, reason: "x", tip: "y" },
+    bench_boost: { recommend: false, bestGW: null }, wildcard: { recommend: false, bestGW: null }, free_hit: { recommend: false, bestGW: null }
+  };
+  const out = VG._applyChipWindow(advice, gwScores, fixtures, { chipsAvailable: ["triple_captain"], windowEnd: 19 });
+  return out.triple_captain.recommend && out.triple_captain.bestGW >= 16 && out.triple_captain.bestGW <= 19;
+})());
 // v6.7: the default free-transfer bar scales with the horizon — a marginal
 // upgrade shouldn't burn a FT; constraints.minXP can still override.
 check("transfer bar scales with the horizon (marginal move blocked)", (() => {
@@ -1525,6 +1541,21 @@ check("goals conceded cost defenders points but not midfielders", (() => {
   const leagueResult = await VG.analyzeLeague(999999, 1, fixtures).catch(() => { analyzeLeagueThrew = true; return "threw"; });
   check("analyzeLeague fails closed instead of throwing when the API is unreachable", !analyzeLeagueThrew && leagueResult === null);
 
+  // v6.7.2: loadUnderstat marks a snapshot older than 14 days as stale so the
+  // engine ignores its team data, while a fresh snapshot is left untouched.
+  {
+    const realFetch = global.fetch, savedUs = VG.understat;
+    const fakeLoad = async (fetchedAt) => {
+      global.fetch = async () => ({ ok: true, json: async () => ({ fetchedAt, players: {}, teams: {} }) });
+      await VG.loadUnderstat();
+      return VG.understat && VG.understat._staleDays;
+    };
+    const stale = await fakeLoad("2020-01-01T00:00:00Z");
+    const fresh = await fakeLoad(new Date().toISOString());
+    global.fetch = realFetch; VG.understat = savedUs;
+    check("loadUnderstat marks an old snapshot as stale", stale > 0 && !fresh);
+  }
+
   // VG.runWhatIf is a top-level function (not nested inside VG.run/preloadTabs),
   // so it can't reach their local `const el = id => document.getElementById(id)`
   // closures. It briefly called bare el("leagueId") and threw "el is not
@@ -1847,7 +1878,22 @@ check("goals conceded cost defenders points but not midfielders", (() => {
     check("without Understat, team xG is rebuilt from FPL's own xG", Object.keys(fplXG).length >= 15 && Object.values(fplXG).every(t => t.npxg90 > 0 && t.npxga90 > 0));
     check("team indices still separate strong and weak teams without Understat", (() => { const a = Object.values(rates.teams).map(t => t.att); return Math.max(...a) - Math.min(...a) > 0.3; })());
   }
-  check("Understat workflow keeps the last good file when the fetch comes back empty", /if not players or not teams:[\s\S]*?raise SystemExit\(1\)[\s\S]*?with open\('docs\/data\/understat\.json', 'w'/.test(fs.readFileSync(path.join(root, ".github", "workflows", "fetch-understat.yml"), "utf8")));
+  // v6.7.2: a stale Understat snapshot (>14 days old, marked by loadUnderstat)
+  // must not drive team ratings — the fresh FPL xG fallback takes over.
+  {
+    const savedUs = VG.understat;
+    VG.understat = { _staleDays: 40, fetchedAt: "2020-01-01T00:00:00Z", teams: { 2: { npxg90: 9.99, npxga90: 0.01 }, 3: { npxg90: 9.99, npxga90: 0.01 } } };
+    VG._teamRatesCache = null;
+    const staleRates = JSON.stringify(VG.teamRates().teams);
+    VG.understat = null; VG._teamRatesCache = null;
+    const fallbackRates = JSON.stringify(VG.teamRates().teams);
+    VG.understat = savedUs; VG._teamRatesCache = null;
+    check("stale Understat team data falls back to FPL xG", staleRates === fallbackRates);
+  }
+  check("Understat workflow keeps the last good file when the fetch comes back empty", /if not players or not teams:[\s\S]*?raise SystemExit\(0\)[\s\S]*?with open\('docs\/data\/understat\.json', 'w'/.test(fs.readFileSync(path.join(root, ".github", "workflows", "fetch-understat.yml"), "utf8")));
+  // v6.7.2: the workflow warns (not fails) on an empty Understat fetch — the
+  // outage has lasted weeks and the guard already keeps the last good file.
+  check("Understat workflow warns instead of failing on an empty fetch", /::warning::Understat returned no players\/teams/.test(fs.readFileSync(path.join(root, ".github", "workflows", "fetch-understat.yml"), "utf8")));
   check("review compounds the advised season (own squad, bank, FTs, chips)", /sim\.picks = \[\.\.\.sim\.picks\.filter/.test(fs.readFileSync(path.join(root, "tools", "review.js"), "utf8")));
 
   // v6.3: a broken squad plays the Wildcard before TC/BB, never in the same week.
