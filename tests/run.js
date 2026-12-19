@@ -581,6 +581,23 @@ check("CDN scripts pin an SRI hash", indexSource.includes('integrity="sha384-') 
 check("A Content-Security-Policy is declared", indexSource.includes("Content-Security-Policy") && indexSource.includes("default-src 'none'"));
 
 check("Formation list is defined once", appSource.split("[3, 4, 3], [3, 5, 2]").length - 1 === 1);
+// v6.7: the list had dropped 5-2-3 and 3-6-1 (both FPL-legal), so the best-XI
+// picker could start a lower-xP midfielder ahead of a higher-xP forward.
+check("formation list includes every FPL-legal shape", (() => {
+  const shapes = VG.FORMATIONS.map(f => f.join("-"));
+  return shapes.includes("5-2-3") && shapes.includes("3-6-1") && new Set(shapes).size === 9;
+})());
+check("pickBestXI uses 5-2-3 when the 3rd forward beats the 3rd midfielder", (() => {
+  const mk = (id, pos, xp) => ({ id, positionId: pos, totalXP: xp });
+  const squad = [
+    mk(1, 1, 4), mk(2, 1, 3),
+    mk(11, 2, 5), mk(12, 2, 5), mk(13, 2, 5), mk(14, 2, 5), mk(15, 2, 5),
+    mk(21, 3, 5), mk(22, 3, 4), mk(23, 3, 3), mk(24, 3, 3), mk(25, 3, 3),
+    mk(31, 4, 6), mk(32, 4, 5), mk(33, 4, 5)
+  ];
+  const b = VG.pickBestXI(squad, "totalXP");
+  return b.formation.DEF === 5 && b.formation.MID === 2 && b.formation.FWD === 3;
+})());
 check("Availability filter is defined once", appSource.split("VG.isAvailable = (p)").length - 1 === 1);
 check("FDR extraction is centralised", !appSource.includes("team_h_difficulty || 3) : (f.team_a_difficulty"));
 check("Shared XI picker is used by every optimizer", appSource.split("VG.pickBestXI(").length - 1 >= 4);

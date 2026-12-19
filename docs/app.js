@@ -8,9 +8,12 @@ VG.POSITIONS_R = { GK: 1, DEF: 2, MID: 3, FWD: 4 };
 VG.POS_TARGET = { 1: 2, 2: 5, 3: 5, 4: 3 };
 VG.POS_SHIRT = { 1: "gk", 2: "def", 3: "mid", 4: "fwd" };
 VG.CACHE_TTL = 1800000;
-// Legal outfield shapes as [DEF, MID, FWD] — GK is always exactly 1
+// Legal outfield shapes as [DEF, MID, FWD] — GK is always exactly 1.
+// All FPL-legal shapes: DEF 3-5, MID 2-6, FWD 1-3, sum 10. 5-2-3 and 3-6-1
+// were missing, so pickBestXI never considered them and formationLegal
+// rejected them (e.g. Barry benched behind a lower-xP midfielder).
 VG.FORMATIONS = [
-  [3, 4, 3], [3, 5, 2], [4, 3, 3], [4, 4, 2], [4, 5, 1], [5, 3, 2], [5, 4, 1]
+  [3, 4, 3], [3, 5, 2], [3, 6, 1], [4, 3, 3], [4, 4, 2], [4, 5, 1], [5, 2, 3], [5, 3, 2], [5, 4, 1]
 ];
 
 // ── Shared helpers ────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-# VibeGaffer v6.7.0
+# VibeGaffer v6.7.1
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.7.1 | - | The formation list was missing two FPL-legal shapes, 5-2-3 and 3-6-1, so the best-XI picker never considered them (a higher-xP third forward was benched behind a lower-xP midfielder) and the alternate-formations advice omitted them. All 9 legal shapes are now listed. |
 | v6.7.0 | - | Overhaul from the GW16 review. (1) The fixture model now blends the bookmaker goals total line (over/under) as well as 1X2, so high-total mismatches like MCI vs HUL no longer sit at a flat 2.75-goal projection. (2) Free Hit advice is measured, not guessed: a new `VG.freeHitGain` builds the best free 15 for the squad's value and compares its XI with your own best XI that week, so the "use it or lose it" window recommends the week the chip is actually worth points. (3) Transfer discipline: the default minimum upgrade bar now scales with the horizon (0.35 xP/GW, floor 1.0) so a free transfer isn't burned on a ~1-point move. |
 | v6.6.0 | - | Engine depth from the review. (1) Residual-bias correction by position x price band: the weekly autotune now fits (actual - projected) on the fit window, shrinks by sample size, clamps to [0.88, 1.18] and publishes the table only if the held-out GWs do not get worse — aimed squarely at the long-standing £6.5-8.5m under-projection. (2) Captaincy learns from the top 200: the captain pick is nudged (max +30%) toward the top-200 captain share so near-ties follow the managers winning gameweeks, without letting a small xP gap be overridden. Both are re-fitted weekly and visible in the Strategy tab. |
 | v6.5.0 | - | Captaincy is now a ceiling bet: defenders no longer lead the armband (the review caught captaining a defender for 1 point in GW12), so MID/FWD candidates are chosen first with a safe fallback. The Copilot's transfer action now also saves the best XI, bench order and captain for the new squad in one go, and a lineup failure no longer hides transfers that already went through. The Strategy tab gains a "Self-Learning Engine" card (weekly re-fit rho vs FPL ep_next, followed-advice totals vs manager/average/top 200, top-200 template signal), and the autotune grid can now search beyond the market weight where it had saturated. |
