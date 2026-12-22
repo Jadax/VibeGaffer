@@ -2,7 +2,7 @@
  "gw": 15,
  "entry": 2769173,
  "advice": {
-  "points": 55,
+  "points": 72,
   "hitCost": 0,
   "chip": null,
   "transfers": [
@@ -45,57 +45,57 @@
    "id": 166,
    "name": "N.Jackson",
    "pts": 20,
-   "projRank": 16,
+   "projRank": 14,
    "proj": 4.8
   },
   {
    "id": 15,
    "name": "Ødegaard",
    "pts": 15,
-   "projRank": 33,
+   "projRank": 34,
    "proj": 3.8
   },
   {
    "id": 52,
    "name": "Alysson",
    "pts": 13,
-   "projRank": 122,
-   "proj": 2.7
+   "projRank": 140,
+   "proj": 2.6
   },
   {
    "id": 223,
    "name": "Mateta",
    "pts": 13,
-   "projRank": 138,
-   "proj": 2.6
+   "projRank": 121,
+   "proj": 2.7
   },
   {
    "id": 483,
    "name": "Ndoye",
    "pts": 13,
-   "projRank": 192,
-   "proj": 2
+   "projRank": 197,
+   "proj": 1.9
   },
   {
    "id": 634,
    "name": "Fernandez-Pardo",
    "pts": 13,
-   "projRank": 316,
+   "projRank": 318,
    "proj": 0.7
   },
   {
    "id": 53,
    "name": "Manzambi",
    "pts": 11,
-   "projRank": 27,
-   "proj": 4.1
+   "projRank": 31,
+   "proj": 3.8
   },
   {
    "id": 82,
    "name": "Kelleher",
    "pts": 11,
-   "projRank": 73,
-   "proj": 3.2
+   "projRank": 60,
+   "proj": 3.3
   }
  ],
  "channel": {
@@ -108,11 +108,11 @@
    "actual": 2
   },
   "MID": {
-   "proj": 2.1,
+   "proj": 2,
    "actual": 2.6
   },
   "FWD": {
-   "proj": 2.4,
+   "proj": 2.3,
    "actual": 3
   }
  },
@@ -122,8 +122,9 @@
  },
  "lessons": [
   "1 advised starter did not play: Van Hecke.",
-  "Hauls the model did not see: Alysson 13 (ranked 122), Mateta 13 (ranked 138), Ndoye 13 (ranked 192), Fernandez-Pardo 13 (ranked 316), Kelleher 11 (ranked 73).",
-  "FWD under-projected: 2.4 vs 3 per player.",
+  "Hauls the model did not see: Alysson 13 (ranked 140), Mateta 13 (ranked 121), Ndoye 13 (ranked 197), Fernandez-Pardo 13 (ranked 318).",
+  "MID under-projected: 2 vs 2.6 per player.",
+  "FWD under-projected: 2.3 vs 3 per player.",
   "Price calls weak: 9 of 29 right."
  ]
 }

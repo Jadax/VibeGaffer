@@ -2,13 +2,13 @@
  "gw": 7,
  "entry": 2769173,
  "advice": {
-  "points": 80,
+  "points": 86,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
     "Szoboszlai",
-    "Rogers"
+    "Palmer"
    ]
   ],
   "captain": "Haaland",
@@ -32,24 +32,12 @@
   }
  },
  "average": 59,
- "rho": 0.5429999999999999,
+ "rho": 0.546,
  "noShows": [],
  "cards": [
   {
-   "id": 124,
-   "name": "Groß",
-   "yc": 1,
-   "rc": 0
-  },
-  {
    "id": 154,
    "name": "Palmer",
-   "yc": 1,
-   "rc": 0
-  },
-  {
-   "id": 40,
-   "name": "Rogers",
    "yc": 1,
    "rc": 0
   }
@@ -59,74 +47,74 @@
    "id": 156,
    "name": "Neto",
    "pts": 15,
-   "projRank": 100,
-   "proj": 2.9
+   "projRank": 113,
+   "proj": 2.8
   },
   {
    "id": 129,
    "name": "Ayari",
    "pts": 13,
-   "projRank": 101,
-   "proj": 2.9
+   "projRank": 125,
+   "proj": 2.7
   },
   {
    "id": 411,
    "name": "Haaland",
    "pts": 13,
    "projRank": 1,
-   "proj": 9.4
+   "proj": 9.2
   },
   {
    "id": 79,
    "name": "Evanilson",
    "pts": 12,
-   "projRank": 32,
-   "proj": 4.1
+   "projRank": 47,
+   "proj": 3.7
   },
   {
    "id": 138,
    "name": "Kostoulas",
    "pts": 12,
-   "projRank": 21,
-   "proj": 4.4
+   "projRank": 36,
+   "proj": 3.9
   },
   {
    "id": 53,
    "name": "Manzambi",
    "pts": 11,
-   "projRank": 159,
+   "projRank": 167,
    "proj": 2.3
   },
   {
    "id": 148,
    "name": "Hato",
    "pts": 11,
-   "projRank": 227,
-   "proj": 1.6
+   "projRank": 215,
+   "proj": 1.8
   },
   {
    "id": 261,
    "name": "Iwobi",
    "pts": 11,
-   "projRank": 51,
+   "projRank": 52,
    "proj": 3.5
   }
  ],
  "channel": {
   "GK": {
-   "proj": 1.6,
+   "proj": 1.7,
    "actual": 1.8
   },
   "DEF": {
-   "proj": 2.3,
+   "proj": 2.4,
    "actual": 2.5
   },
   "MID": {
-   "proj": 2.3,
+   "proj": 2.2,
    "actual": 2.3
   },
   "FWD": {
-   "proj": 2.7,
+   "proj": 2.6,
    "actual": 3.3
   }
  },
@@ -135,8 +123,9 @@
   "right": 3
  },
  "lessons": [
-  "Cards in the advised XI: Groß, Palmer, Rogers.",
-  "Hauls the model did not see: Neto 15 (ranked 100), Ayari 13 (ranked 101), Manzambi 11 (ranked 159), Hato 11 (ranked 227).",
+  "Cards in the advised XI: Palmer.",
+  "Hauls the model did not see: Neto 15 (ranked 113), Ayari 13 (ranked 125), Manzambi 11 (ranked 167), Hato 11 (ranked 215).",
+  "FWD under-projected: 2.6 vs 3.3 per player.",
   "Price calls weak: 3 of 36 right."
  ]
 }

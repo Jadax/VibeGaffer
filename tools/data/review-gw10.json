@@ -2,13 +2,13 @@
  "gw": 10,
  "entry": 2769173,
  "advice": {
-  "points": 66,
+  "points": 67,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "White",
-    "Konsa"
+    "Calvert-Lewin",
+    "N.Jackson"
    ]
   ],
   "captain": "Haaland",
@@ -53,36 +53,36 @@
    "id": 249,
    "name": "Barry",
    "pts": 16,
-   "projRank": 23,
-   "proj": 4.2
+   "projRank": 19,
+   "proj": 4.4
   },
   {
    "id": 167,
    "name": "Delap",
    "pts": 13,
-   "projRank": 141,
-   "proj": 2.5
+   "projRank": 136,
+   "proj": 2.6
   },
   {
    "id": 366,
    "name": "Wirtz",
    "pts": 13,
-   "projRank": 55,
-   "proj": 3.4
+   "projRank": 51,
+   "proj": 3.5
   },
   {
    "id": 504,
    "name": "Vuskovic",
    "pts": 12,
-   "projRank": 19,
+   "projRank": 20,
    "proj": 4.4
   },
   {
    "id": 15,
    "name": "Ødegaard",
    "pts": 11,
-   "projRank": 35,
-   "proj": 3.8
+   "projRank": 33,
+   "proj": 3.9
   },
   {
    "id": 166,
@@ -109,11 +109,11 @@
    "actual": 2.3
   },
   "MID": {
-   "proj": 2,
+   "proj": 2.1,
    "actual": 2.5
   },
   "FWD": {
-   "proj": 2.3,
+   "proj": 2.4,
    "actual": 2.7
   }
  },
@@ -123,7 +123,7 @@
  },
  "lessons": [
   "Cards in the advised XI: Tavernier.",
-  "Hauls the model did not see: Alysson 16 (ranked 219), Delap 13 (ranked 141), Dorgu 11 (ranked 345).",
+  "Hauls the model did not see: Alysson 16 (ranked 219), Delap 13 (ranked 136), Dorgu 11 (ranked 345).",
   "Price calls weak: 9 of 32 right."
  ]
 }

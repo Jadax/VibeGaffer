@@ -2,7 +2,7 @@
  "gw": 2,
  "entry": 2769173,
  "advice": {
-  "points": 77,
+  "points": 81,
   "hitCost": 0,
   "chip": "wildcard",
   "transfers": [
@@ -35,27 +35,34 @@
  "average": 81,
  "rho": 0.644,
  "noShows": [],
- "cards": [],
+ "cards": [
+  {
+   "id": 427,
+   "name": "Mbeumo",
+   "yc": 1,
+   "rc": 0
+  }
+ ],
  "missedHauls": [
   {
    "id": 426,
    "name": "B.Fernandes",
    "pts": 23,
-   "projRank": 2,
-   "proj": 5.3
+   "projRank": 3,
+   "proj": 5.4
   },
   {
    "id": 399,
    "name": "Cherki",
    "pts": 14,
-   "projRank": 198,
+   "projRank": 197,
    "proj": 1.8
   },
   {
    "id": 124,
    "name": "Groß",
    "pts": 13,
-   "projRank": 48,
+   "projRank": 45,
    "proj": 2.8
   },
   {
@@ -69,21 +76,21 @@
    "id": 480,
    "name": "Gibbs-White",
    "pts": 13,
-   "projRank": 84,
-   "proj": 2.4
+   "projRank": 79,
+   "proj": 2.5
   },
   {
    "id": 69,
    "name": "Scott",
    "pts": 12,
-   "projRank": 90,
-   "proj": 2.4
+   "projRank": 106,
+   "proj": 2.3
   },
   {
    "id": 229,
    "name": "Tarkowski",
    "pts": 12,
-   "projRank": 37,
+   "projRank": 36,
    "proj": 2.9
   },
   {
@@ -91,7 +98,7 @@
    "name": "Calafiori",
    "pts": 11,
    "projRank": 12,
-   "proj": 3.8
+   "proj": 3.9
   }
  ],
  "channel": {
@@ -119,7 +126,8 @@
  "lessons": [
   "Advised wildcard was not played.",
   "Captain Haaland (13) vs the top 200's B.Fernandes (23, 86%).",
-  "Hauls the model did not see: Cherki 14 (ranked 198), Gibbs-White 13 (ranked 84), Scott 12 (ranked 90).",
+  "Cards in the advised XI: Mbeumo.",
+  "Hauls the model did not see: Cherki 14 (ranked 197), Gibbs-White 13 (ranked 79), Scott 12 (ranked 106).",
   "MID under-projected: 1.9 vs 2.7 per player.",
   "Price calls weak: 3 of 41 right."
  ]

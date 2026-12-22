@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-22",
  "entry": 2769173,
  "totals": {
-  "advice": 865,
-  "manager": 648,
-  "top200": 958.3,
-  "average": 740
+  "advice": 941,
+  "manager": 748,
+  "top200": 1057.9,
+  "average": 808
  },
  "weeks": [
   {
    "gw": 2,
-   "advice": 77,
+   "advice": 81,
    "manager": 54,
    "top200": 116.88,
    "average": 81,
@@ -25,76 +25,87 @@
    "lessons": [
     "Advised wildcard was not played.",
     "Captain Haaland (13) vs the top 200's B.Fernandes (23, 86%).",
-    "Hauls the model did not see: Cherki 14 (ranked 198), Gibbs-White 13 (ranked 84), Scott 12 (ranked 90).",
+    "Cards in the advised XI: Mbeumo.",
+    "Hauls the model did not see: Cherki 14 (ranked 197), Gibbs-White 13 (ranked 79), Scott 12 (ranked 106).",
     "MID under-projected: 1.9 vs 2.7 per player.",
     "Price calls weak: 3 of 41 right."
    ]
   },
   {
    "gw": 3,
-   "advice": 67,
+   "advice": 38,
    "manager": 30,
    "top200": 58.77,
    "average": 51,
-   "captain": "Haaland",
-   "chip": "triple_captain",
+   "captain": "B.Fernandes",
+   "chip": "free_hit",
    "transfers": [
-    [
-     "Guéhi",
-     "Calafiori"
-    ],
     [
      "Verbruggen",
      "Tzolakis"
+    ],
+    [
+     "Guéhi",
+     "Calafiori"
     ]
    ],
    "lessons": [
-    "Advised triple captain was not played.",
-    "Cards in the advised XI: Ajayi, De Cuyper, Palmer, João Pedro.",
-    "Hauls the model did not see: Mitchell 15 (ranked 208), Bogle 14 (ranked 100), Barnes 12 (ranked 124), Vuskovic 12 (ranked 89).",
+    "Advised free hit was not played.",
+    "Captain B.Fernandes (2) vs the top 200's Haaland (9, 97%).",
+    "Cards in the advised XI: Ajayi, De Cuyper, M.Sangaré, João Pedro.",
+    "Hauls the model did not see: Mitchell 15 (ranked 207), Bogle 14 (ranked 99), Barnes 12 (ranked 126), Vuskovic 12 (ranked 91).",
     "Price calls weak: 5 of 71 right."
    ]
   },
   {
    "gw": 4,
-   "advice": 83,
+   "advice": 91,
    "manager": 59,
    "top200": 99.99,
    "average": 69,
-   "captain": "Isak",
-   "chip": null,
-   "transfers": [
-    [
-     "Ndiaye",
-     "Groß"
-    ]
-   ],
-   "lessons": [
-    "Captain Isak (2) vs the top 200's Palmer (5, 54%).",
-    "Hauls the model did not see: Davis 14 (ranked 102), Belloumi 13 (ranked 84), Dunk 12 (ranked 89).",
-    "GK under-projected: 1.6 vs 2.2 per player.",
-    "Price calls weak: 5 of 61 right."
-   ]
-  },
-  {
-   "gw": 5,
-   "advice": 69,
-   "manager": 41,
-   "top200": 57.26,
-   "average": 48,
    "captain": "Haaland",
    "chip": "bench_boost",
    "transfers": [
     [
      "Maguire",
-     "Muharemović"
+     "Ajer"
+    ],
+    [
+     "Guéhi",
+     "Calafiori"
+    ],
+    [
+     "Ndiaye",
+     "Tavernier"
     ]
    ],
    "lessons": [
     "Advised bench boost was not played.",
+    "Captain Haaland (9) vs the top 200's Palmer (5, 54%).",
+    "Cards in the advised XI: Tavernier.",
+    "Hauls the model did not see: Davis 14 (ranked 104), Belloumi 13 (ranked 78), Dunk 12 (ranked 69).",
+    "Price calls weak: 5 of 61 right."
+   ]
+  },
+  {
+   "gw": 5,
+   "advice": 56,
+   "manager": 41,
+   "top200": 57.26,
+   "average": 48,
+   "captain": "Haaland",
+   "chip": "triple_captain",
+   "transfers": [
+    [
+     "Kayode",
+     "Muharemović"
+    ]
+   ],
+   "lessons": [
+    "Advised triple captain was not played.",
     "1 advised starter did not play: João Pedro (was flagged).",
     "Cards in the advised XI: De Cuyper, Szoboszlai, Isak.",
-    "Hauls the model did not see: Brobbey 17 (ranked 175), Dasilva 15 (ranked 191), Schuster 14 (ranked 214), Manzambi 13 (ranked 346).",
+    "Hauls the model did not see: Brobbey 17 (ranked 182), Dasilva 15 (ranked 175), Schuster 14 (ranked 214), Manzambi 13 (ranked 349).",
     "Price calls weak: 11 of 55 right."
    ]
   },
@@ -114,15 +125,16 @@
    ],
    "lessons": [
     "1 advised starter did not play: Szoboszlai.",
-    "Cards in the advised XI: Muharemović.",
-    "Hauls the model did not see: Henderson 18 (ranked 265), Doku 12 (ranked 295), Cherif 12 (ranked 315), O'Shea 11 (ranked 72), McGinn 10 (ranked 71).",
-    "FWD under-projected: 2.6 vs 3.4 per player.",
+    "Cards in the advised XI: Muharemović, Ajer, Tavernier.",
+    "Hauls the model did not see: Henderson 18 (ranked 264), Doku 12 (ranked 297), Cherif 12 (ranked 310), McGinn 10 (ranked 106).",
+    "MID under-projected: 2.3 vs 2.9 per player.",
+    "FWD under-projected: 2.5 vs 3.4 per player.",
     "Price calls weak: 5 of 48 right."
    ]
   },
   {
    "gw": 7,
-   "advice": 80,
+   "advice": 86,
    "manager": 36,
    "top200": 83.31,
    "average": 59,
@@ -131,18 +143,19 @@
    "transfers": [
     [
      "Szoboszlai",
-     "Rogers"
+     "Palmer"
     ]
    ],
    "lessons": [
-    "Cards in the advised XI: Groß, Palmer, Rogers.",
-    "Hauls the model did not see: Neto 15 (ranked 100), Ayari 13 (ranked 101), Manzambi 11 (ranked 159), Hato 11 (ranked 227).",
+    "Cards in the advised XI: Palmer.",
+    "Hauls the model did not see: Neto 15 (ranked 113), Ayari 13 (ranked 125), Manzambi 11 (ranked 167), Hato 11 (ranked 215).",
+    "FWD under-projected: 2.6 vs 3.3 per player.",
     "Price calls weak: 3 of 36 right."
    ]
   },
   {
    "gw": 8,
-   "advice": 56,
+   "advice": 63,
    "manager": 43,
    "top200": 58.52,
    "average": 45,
@@ -150,21 +163,21 @@
    "chip": null,
    "transfers": [
     [
-     "Slater",
-     "Tavernier"
+     "White",
+     "Konsa"
     ]
    ],
    "lessons": [
     "1 advised starter did not play: João Pedro.",
-    "Cards in the advised XI: Palmer (red), Rogers.",
-    "Hauls the model did not see: N.Jackson 13 (ranked 89), Hill 11 (ranked 80), Bobb 11 (ranked 106), Tel 11 (ranked 265), Dedić 11 (ranked 198), White 10 (ranked 76).",
-    "GK under-projected: 1.5 vs 2.2 per player.",
+    "Cards in the advised XI: Palmer (red).",
+    "Hauls the model did not see: N.Jackson 13 (ranked 93), Hill 11 (ranked 70), Bobb 11 (ranked 105), Tel 11 (ranked 263), Dedić 11 (ranked 200), White 10 (ranked 64).",
+    "GK under-projected: 1.6 vs 2.2 per player.",
     "Price calls weak: 9 of 33 right."
    ]
   },
   {
    "gw": 9,
-   "advice": 60,
+   "advice": 62,
    "manager": 39,
    "top200": 72.14,
    "average": 47,
@@ -177,14 +190,14 @@
     ]
    ],
    "lessons": [
-    "Cards in the advised XI: Raya, De Cuyper, Groß.",
-    "Hauls the model did not see: Verbruggen 11 (ranked 123), Fofana 11 (ranked 219), Van den Berg 10 (ranked 243), Ayari 10 (ranked 138).",
+    "Cards in the advised XI: Raya, De Cuyper, Mbeumo.",
+    "Hauls the model did not see: McBurnie 12 (ranked 65), Verbruggen 11 (ranked 96), Fofana 11 (ranked 207), Van den Berg 10 (ranked 240), Ayari 10 (ranked 142).",
     "Price calls weak: 9 of 35 right."
    ]
   },
   {
    "gw": 10,
-   "advice": 66,
+   "advice": 67,
    "manager": 44,
    "top200": 78.67,
    "average": 55,
@@ -192,19 +205,19 @@
    "chip": null,
    "transfers": [
     [
-     "White",
-     "Konsa"
+     "Calvert-Lewin",
+     "N.Jackson"
     ]
    ],
    "lessons": [
     "Cards in the advised XI: Tavernier.",
-    "Hauls the model did not see: Alysson 16 (ranked 219), Delap 13 (ranked 141), Dorgu 11 (ranked 345).",
+    "Hauls the model did not see: Alysson 16 (ranked 219), Delap 13 (ranked 136), Dorgu 11 (ranked 345).",
     "Price calls weak: 9 of 32 right."
    ]
   },
   {
    "gw": 11,
-   "advice": 35,
+   "advice": 32,
    "manager": 30,
    "top200": 41.56,
    "average": 35,
@@ -212,18 +225,18 @@
    "chip": null,
    "transfers": [
     [
-     "Calvert-Lewin",
-     "Barry"
+     "Gomez",
+     "Groß"
     ]
    ],
    "lessons": [
-    "Hauls the model did not see: Lewis-Potter 16 (ranked 68), Okafor 15 (ranked 230), Ngumoha 13 (ranked 294), Williams-Barnett 13 (ranked 191), Yeremy 12 (ranked 111).",
+    "Hauls the model did not see: Lewis-Potter 16 (ranked 69), Okafor 15 (ranked 232), McBurnie 13 (ranked 77), Ngumoha 13 (ranked 291), Williams-Barnett 13 (ranked 194), Yeremy 12 (ranked 117).",
     "Price calls weak: 4 of 26 right."
    ]
   },
   {
    "gw": 12,
-   "advice": 53,
+   "advice": 49,
    "manager": 50,
    "top200": 63.05,
    "average": 46,
@@ -231,20 +244,21 @@
    "chip": null,
    "transfers": [
     [
-     "Ajayi",
-     "Van Hecke"
+     "Ajer",
+     "Silva"
     ]
    ],
    "lessons": [
     "Captain De Cuyper (2) vs the top 200's Calvert-Lewin (7, 35%).",
-    "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
-    "FWD under-projected: 2.5 vs 3.1 per player.",
+    "Cards in the advised XI: Calafiori.",
+    "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 208), Ajer 14 (ranked 68), O.Dango 14 (ranked 103), Slater 13 (ranked 126), Wilson 12 (ranked 260), Emegha 12 (ranked 314).",
+    "FWD under-projected: 2.4 vs 3.1 per player.",
     "Price calls weak: 8 of 29 right."
    ]
   },
   {
    "gw": 13,
-   "advice": 44,
+   "advice": 43,
    "manager": 40,
    "top200": 4.41,
    "average": 43,
@@ -253,19 +267,19 @@
    "transfers": [
     [
      "Calafiori",
-     "Silva"
+     "Van Hecke"
     ]
    ],
    "lessons": [
-    "Cards in the advised XI: Van Hecke.",
-    "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
+    "Cards in the advised XI: Van Hecke, De Cuyper.",
+    "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 154), O.Dango 10 (ranked 102), F.Kadıoğlu 10 (ranked 267), O'Brien 10 (ranked 184).",
     "DEF under-projected: 2 vs 2.6 per player.",
     "Price calls weak: 1 of 23 right."
    ]
   },
   {
    "gw": 14,
-   "advice": 45,
+   "advice": 42,
    "manager": 49,
    "top200": 66.93,
    "average": 48,
@@ -273,20 +287,20 @@
    "chip": null,
    "transfers": [
     [
-     "Gomez",
+     "Mbeumo",
      "Gibbs-White"
     ]
    ],
    "lessons": [
     "Captain Haaland (6) vs the top 200's Calvert-Lewin (13, 40%).",
     "Cards in the advised XI: Palmer.",
-    "Hauls the model did not see: Caicedo 16 (ranked 190), Cunha 14 (ranked 81), Hume 14 (ranked 116), Mateta 13 (ranked 215), Yeremy 12 (ranked 115), O'Reilly 11 (ranked 264).",
+    "Hauls the model did not see: Caicedo 16 (ranked 190), Cunha 14 (ranked 73), Hume 14 (ranked 114), Mateta 13 (ranked 221), Yeremy 12 (ranked 124), O'Reilly 11 (ranked 259).",
     "Price calls weak: 4 of 20 right."
    ]
   },
   {
    "gw": 15,
-   "advice": 55,
+   "advice": 72,
    "manager": 79,
    "top200": 74.14,
    "average": 55,
@@ -300,9 +314,31 @@
    ],
    "lessons": [
     "1 advised starter did not play: Van Hecke.",
-    "Hauls the model did not see: Alysson 13 (ranked 122), Mateta 13 (ranked 138), Ndoye 13 (ranked 192), Fernandez-Pardo 13 (ranked 316), Kelleher 11 (ranked 73).",
-    "FWD under-projected: 2.4 vs 3 per player.",
+    "Hauls the model did not see: Alysson 13 (ranked 140), Mateta 13 (ranked 121), Ndoye 13 (ranked 197), Fernandez-Pardo 13 (ranked 318).",
+    "MID under-projected: 2 vs 2.6 per player.",
+    "FWD under-projected: 2.3 vs 3 per player.",
     "Price calls weak: 9 of 29 right."
+   ]
+  },
+  {
+   "gw": 16,
+   "advice": 84,
+   "manager": 100,
+   "top200": 99.66,
+   "average": 68,
+   "captain": "Haaland",
+   "chip": null,
+   "transfers": [
+    [
+     "Van Hecke",
+     "Gabriel"
+    ]
+   ],
+   "lessons": [
+    "Cards in the advised XI: Gabriel.",
+    "Hauls the model did not see: Alysson 15 (ranked 162), Gakpo 15 (ranked 227), Osorio 13 (ranked 233).",
+    "MID under-projected: 2.1 vs 2.7 per player.",
+    "Price calls weak: 6 of 28 right."
    ]
   }
  ]

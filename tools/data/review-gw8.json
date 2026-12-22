@@ -2,13 +2,13 @@
  "gw": 8,
  "entry": 2769173,
  "advice": {
-  "points": 56,
+  "points": 63,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Slater",
-    "Tavernier"
+    "White",
+    "Konsa"
    ]
   ],
   "captain": "Haaland",
@@ -32,7 +32,7 @@
   }
  },
  "average": 45,
- "rho": 0.433,
+ "rho": 0.442,
  "noShows": [
   {
    "id": 165,
@@ -47,12 +47,6 @@
    "name": "Palmer",
    "yc": 0,
    "rc": 1
-  },
-  {
-   "id": 40,
-   "name": "Rogers",
-   "yc": 1,
-   "rc": 0
   }
  ],
  "missedHauls": [
@@ -60,62 +54,62 @@
    "id": 4,
    "name": "Gabriel",
    "pts": 17,
-   "projRank": 12,
-   "proj": 5.1
+   "projRank": 10,
+   "proj": 5.3
   },
   {
    "id": 31,
    "name": "Konsa",
    "pts": 14,
-   "projRank": 8,
-   "proj": 5.4
+   "projRank": 6,
+   "proj": 5.6
   },
   {
    "id": 166,
    "name": "N.Jackson",
    "pts": 13,
-   "projRank": 89,
+   "projRank": 93,
    "proj": 3
   },
   {
    "id": 60,
    "name": "Hill",
    "pts": 11,
-   "projRank": 80,
-   "proj": 3.1
+   "projRank": 70,
+   "proj": 3.2
   },
   {
    "id": 264,
    "name": "Bobb",
    "pts": 11,
-   "projRank": 106,
+   "projRank": 105,
    "proj": 2.9
   },
   {
    "id": 514,
    "name": "Tel",
    "pts": 11,
-   "projRank": 265,
+   "projRank": 263,
    "proj": 1
   },
   {
    "id": 593,
    "name": "Dedić",
    "pts": 11,
-   "projRank": 198,
+   "projRank": 200,
    "proj": 1.8
   },
   {
    "id": 10,
    "name": "White",
    "pts": 10,
-   "projRank": 76,
-   "proj": 3.2
+   "projRank": 64,
+   "proj": 3.3
   }
  ],
  "channel": {
   "GK": {
-   "proj": 1.5,
+   "proj": 1.6,
    "actual": 2.2
   },
   "DEF": {
@@ -137,9 +131,9 @@
  },
  "lessons": [
   "1 advised starter did not play: João Pedro.",
-  "Cards in the advised XI: Palmer (red), Rogers.",
-  "Hauls the model did not see: N.Jackson 13 (ranked 89), Hill 11 (ranked 80), Bobb 11 (ranked 106), Tel 11 (ranked 265), Dedić 11 (ranked 198), White 10 (ranked 76).",
-  "GK under-projected: 1.5 vs 2.2 per player.",
+  "Cards in the advised XI: Palmer (red).",
+  "Hauls the model did not see: N.Jackson 13 (ranked 93), Hill 11 (ranked 70), Bobb 11 (ranked 105), Tel 11 (ranked 263), Dedić 11 (ranked 200), White 10 (ranked 64).",
+  "GK under-projected: 1.6 vs 2.2 per player.",
   "Price calls weak: 9 of 33 right."
  ]
 }

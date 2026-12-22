@@ -2,7 +2,7 @@
  "gw": 9,
  "entry": 2769173,
  "advice": {
-  "points": 60,
+  "points": 62,
   "hitCost": 0,
   "chip": null,
   "transfers": [
@@ -31,7 +31,7 @@
   }
  },
  "average": 47,
- "rho": 0.546,
+ "rho": 0.544,
  "noShows": [],
  "cards": [
   {
@@ -47,8 +47,8 @@
    "rc": 0
   },
   {
-   "id": 124,
-   "name": "Groß",
+   "id": 427,
+   "name": "Mbeumo",
    "yc": 1,
    "rc": 0
   }
@@ -65,42 +65,42 @@
    "id": 295,
    "name": "McBurnie",
    "pts": 12,
-   "projRank": 56,
-   "proj": 3.4
+   "projRank": 65,
+   "proj": 3.3
   },
   {
    "id": 109,
    "name": "Verbruggen",
    "pts": 11,
-   "projRank": 123,
-   "proj": 2.8
+   "projRank": 96,
+   "proj": 2.9
   },
   {
    "id": 145,
    "name": "Fofana",
    "pts": 11,
-   "projRank": 219,
-   "proj": 1.6
+   "projRank": 207,
+   "proj": 1.7
   },
   {
    "id": 31,
    "name": "Konsa",
    "pts": 10,
-   "projRank": 6,
-   "proj": 5.1
+   "projRank": 9,
+   "proj": 5
   },
   {
    "id": 85,
    "name": "Van den Berg",
    "pts": 10,
-   "projRank": 243,
+   "projRank": 240,
    "proj": 1.4
   },
   {
    "id": 129,
    "name": "Ayari",
    "pts": 10,
-   "projRank": 138,
+   "projRank": 142,
    "proj": 2.6
   }
  ],
@@ -110,15 +110,15 @@
    "actual": 1.8
   },
   "DEF": {
-   "proj": 2.3,
+   "proj": 2.4,
    "actual": 2.5
   },
   "MID": {
-   "proj": 2.1,
+   "proj": 2,
    "actual": 2.1
   },
   "FWD": {
-   "proj": 2.5,
+   "proj": 2.4,
    "actual": 2.8
   }
  },
@@ -127,8 +127,8 @@
   "right": 9
  },
  "lessons": [
-  "Cards in the advised XI: Raya, De Cuyper, Groß.",
-  "Hauls the model did not see: Verbruggen 11 (ranked 123), Fofana 11 (ranked 219), Van den Berg 10 (ranked 243), Ayari 10 (ranked 138).",
+  "Cards in the advised XI: Raya, De Cuyper, Mbeumo.",
+  "Hauls the model did not see: McBurnie 12 (ranked 65), Verbruggen 11 (ranked 96), Fofana 11 (ranked 207), Van den Berg 10 (ranked 240), Ayari 10 (ranked 142).",
   "Price calls weak: 9 of 35 right."
  ]
 }

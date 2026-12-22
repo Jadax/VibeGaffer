@@ -2,19 +2,19 @@
  "gw": 5,
  "entry": 2769173,
  "advice": {
-  "points": 69,
+  "points": 56,
   "hitCost": 0,
-  "chip": "bench_boost",
+  "chip": "triple_captain",
   "transfers": [
    [
-    "Maguire",
+    "Kayode",
     "Muharemović"
    ]
   ],
   "captain": "Haaland",
   "captainPoints": 6,
   "chipsAdvised": [
-   "bench_boost"
+   "triple_captain"
   ]
  },
  "manager": {
@@ -32,7 +32,7 @@
   }
  },
  "average": 48,
- "rho": 0.517,
+ "rho": 0.514,
  "noShows": [
   {
    "id": 165,
@@ -66,22 +66,22 @@
    "id": 397,
    "name": "Semenyo",
    "pts": 17,
-   "projRank": 52,
+   "projRank": 53,
    "proj": 3.8
   },
   {
    "id": 552,
    "name": "Brobbey",
    "pts": 17,
-   "projRank": 175,
+   "projRank": 182,
    "proj": 2.1
   },
   {
    "id": 176,
    "name": "Dasilva",
    "pts": 15,
-   "projRank": 191,
-   "proj": 2
+   "projRank": 175,
+   "proj": 2.1
   },
   {
    "id": 93,
@@ -95,28 +95,28 @@
    "name": "Groß",
    "pts": 14,
    "projRank": 5,
-   "proj": 6.7
+   "proj": 6.6
   },
   {
    "id": 229,
    "name": "Tarkowski",
    "pts": 14,
-   "projRank": 21,
-   "proj": 5.1
+   "projRank": 18,
+   "proj": 5.4
   },
   {
    "id": 53,
    "name": "Manzambi",
    "pts": 13,
-   "projRank": 346,
+   "projRank": 349,
    "proj": 0.4
   },
   {
    "id": 449,
    "name": "Hall",
    "pts": 13,
-   "projRank": 36,
-   "proj": 4.2
+   "projRank": 39,
+   "proj": 4.1
   }
  ],
  "channel": {
@@ -125,11 +125,11 @@
    "actual": 2.2
   },
   "DEF": {
-   "proj": 2.4,
+   "proj": 2.5,
    "actual": 2.8
   },
   "MID": {
-   "proj": 2.5,
+   "proj": 2.4,
    "actual": 2.8
   },
   "FWD": {
@@ -142,10 +142,10 @@
   "right": 11
  },
  "lessons": [
-  "Advised bench boost was not played.",
+  "Advised triple captain was not played.",
   "1 advised starter did not play: João Pedro (was flagged).",
   "Cards in the advised XI: De Cuyper, Szoboszlai, Isak.",
-  "Hauls the model did not see: Brobbey 17 (ranked 175), Dasilva 15 (ranked 191), Schuster 14 (ranked 214), Manzambi 13 (ranked 346).",
+  "Hauls the model did not see: Brobbey 17 (ranked 182), Dasilva 15 (ranked 175), Schuster 14 (ranked 214), Manzambi 13 (ranked 349).",
   "Price calls weak: 11 of 55 right."
  ]
 }

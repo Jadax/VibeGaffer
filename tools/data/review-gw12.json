@@ -2,13 +2,13 @@
  "gw": 12,
  "entry": 2769173,
  "advice": {
-  "points": 53,
+  "points": 49,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Ajayi",
-    "Van Hecke"
+    "Ajer",
+    "Silva"
    ]
   ],
   "captain": "De Cuyper",
@@ -32,9 +32,16 @@
   }
  },
  "average": 46,
- "rho": 0.53,
+ "rho": 0.52,
  "noShows": [],
- "cards": [],
+ "cards": [
+  {
+   "id": 8,
+   "name": "Calafiori",
+   "yc": 1,
+   "rc": 0
+  }
+ ],
  "missedHauls": [
   {
    "id": 339,
@@ -47,49 +54,49 @@
    "id": 515,
    "name": "Maddison",
    "pts": 16,
-   "projRank": 210,
+   "projRank": 208,
    "proj": 1.7
   },
   {
    "id": 87,
    "name": "Ajer",
    "pts": 14,
-   "projRank": 82,
-   "proj": 3.1
+   "projRank": 68,
+   "proj": 3.2
   },
   {
    "id": 95,
    "name": "O.Dango",
    "pts": 14,
-   "projRank": 120,
-   "proj": 2.7
+   "projRank": 103,
+   "proj": 2.9
   },
   {
    "id": 290,
    "name": "Slater",
    "pts": 13,
-   "projRank": 124,
+   "projRank": 126,
    "proj": 2.7
   },
   {
    "id": 480,
    "name": "Gibbs-White",
    "pts": 13,
-   "projRank": 40,
-   "proj": 3.7
+   "projRank": 43,
+   "proj": 3.6
   },
   {
    "id": 108,
    "name": "Wilson",
    "pts": 12,
-   "projRank": 272,
-   "proj": 1.2
+   "projRank": 260,
+   "proj": 1.3
   },
   {
    "id": 170,
    "name": "Emegha",
    "pts": 12,
-   "projRank": 311,
+   "projRank": 314,
    "proj": 0.8
   }
  ],
@@ -99,7 +106,7 @@
    "actual": 1.5
   },
   "DEF": {
-   "proj": 2.3,
+   "proj": 2.4,
    "actual": 1.8
   },
   "MID": {
@@ -107,7 +114,7 @@
    "actual": 2.6
   },
   "FWD": {
-   "proj": 2.5,
+   "proj": 2.4,
    "actual": 3.1
   }
  },
@@ -117,8 +124,9 @@
  },
  "lessons": [
   "Captain De Cuyper (2) vs the top 200's Calvert-Lewin (7, 35%).",
-  "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 210), Ajer 14 (ranked 82), O.Dango 14 (ranked 120), Slater 13 (ranked 124), Wilson 12 (ranked 272), Emegha 12 (ranked 311).",
-  "FWD under-projected: 2.5 vs 3.1 per player.",
+  "Cards in the advised XI: Calafiori.",
+  "Hauls the model did not see: Longstaff 19 (ranked 173), Maddison 16 (ranked 208), Ajer 14 (ranked 68), O.Dango 14 (ranked 103), Slater 13 (ranked 126), Wilson 12 (ranked 260), Emegha 12 (ranked 314).",
+  "FWD under-projected: 2.4 vs 3.1 per player.",
   "Price calls weak: 8 of 29 right."
  ]
 }

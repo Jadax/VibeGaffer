@@ -2,13 +2,13 @@
  "gw": 13,
  "entry": 2769173,
  "advice": {
-  "points": 44,
+  "points": 43,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
     "Calafiori",
-    "Silva"
+    "Van Hecke"
    ]
   ],
   "captain": "Haaland",
@@ -29,12 +29,18 @@
   }
  },
  "average": 43,
- "rho": 0.469,
+ "rho": 0.46799999999999997,
  "noShows": [],
  "cards": [
   {
    "id": 112,
    "name": "Van Hecke",
+   "yc": 1,
+   "rc": 0
+  },
+  {
+   "id": 115,
+   "name": "De Cuyper",
    "yc": 1,
    "rc": 0
   }
@@ -44,62 +50,62 @@
    "id": 453,
    "name": "Barnes",
    "pts": 15,
-   "projRank": 24,
-   "proj": 3.9
+   "projRank": 20,
+   "proj": 4.1
   },
   {
    "id": 194,
    "name": "Thomas-Asante",
    "pts": 13,
    "projRank": 179,
-   "proj": 1.9
+   "proj": 1.8
   },
   {
    "id": 155,
    "name": "Enzo",
    "pts": 11,
-   "projRank": 145,
-   "proj": 2.3
+   "projRank": 154,
+   "proj": 2.2
   },
   {
    "id": 95,
    "name": "O.Dango",
    "pts": 10,
-   "projRank": 92,
-   "proj": 2.7
+   "projRank": 102,
+   "proj": 2.6
   },
   {
    "id": 109,
    "name": "Verbruggen",
    "pts": 10,
-   "projRank": 91,
-   "proj": 2.7
+   "projRank": 58,
+   "proj": 3
   },
   {
    "id": 113,
    "name": "F.Kadıoğlu",
    "pts": 10,
-   "projRank": 281,
-   "proj": 1
+   "projRank": 267,
+   "proj": 1.1
   },
   {
    "id": 183,
    "name": "Rudoni",
    "pts": 10,
-   "projRank": 15,
-   "proj": 4.3
+   "projRank": 18,
+   "proj": 4.2
   },
   {
    "id": 232,
    "name": "O'Brien",
    "pts": 10,
-   "projRank": 175,
-   "proj": 1.9
+   "projRank": 184,
+   "proj": 1.8
   }
  ],
  "channel": {
   "GK": {
-   "proj": 1.5,
+   "proj": 1.6,
    "actual": 1.7
   },
   "DEF": {
@@ -111,7 +117,7 @@
    "actual": 2.4
   },
   "FWD": {
-   "proj": 2.2,
+   "proj": 2.1,
    "actual": 2.4
   }
  },
@@ -120,8 +126,8 @@
   "right": 1
  },
  "lessons": [
-  "Cards in the advised XI: Van Hecke.",
-  "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 145), O.Dango 10 (ranked 92), Verbruggen 10 (ranked 91), F.Kadıoğlu 10 (ranked 281), O'Brien 10 (ranked 175).",
+  "Cards in the advised XI: Van Hecke, De Cuyper.",
+  "Hauls the model did not see: Thomas-Asante 13 (ranked 179), Enzo 11 (ranked 154), O.Dango 10 (ranked 102), F.Kadıoğlu 10 (ranked 267), O'Brien 10 (ranked 184).",
   "DEF under-projected: 2 vs 2.6 per player.",
   "Price calls weak: 1 of 23 right."
  ]

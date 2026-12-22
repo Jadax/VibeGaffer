@@ -2,23 +2,24 @@
  "gw": 3,
  "entry": 2769173,
  "advice": {
-  "points": 67,
+  "points": 38,
   "hitCost": 0,
-  "chip": "triple_captain",
+  "chip": "free_hit",
   "transfers": [
-   [
-    "Guéhi",
-    "Calafiori"
-   ],
    [
     "Verbruggen",
     "Tzolakis"
+   ],
+   [
+    "Guéhi",
+    "Calafiori"
    ]
   ],
-  "captain": "Haaland",
-  "captainPoints": 9,
+  "captain": "B.Fernandes",
+  "captainPoints": 2,
   "chipsAdvised": [
-   "triple_captain"
+   "triple_captain",
+   "free_hit"
   ]
  },
  "manager": {
@@ -37,7 +38,7 @@
   }
  },
  "average": 51,
- "rho": 0.529,
+ "rho": 0.527,
  "noShows": [],
  "cards": [
   {
@@ -53,8 +54,8 @@
    "rc": 0
   },
   {
-   "id": 154,
-   "name": "Palmer",
+   "id": 565,
+   "name": "M.Sangaré",
    "yc": 1,
    "rc": 0
   },
@@ -70,49 +71,49 @@
    "id": 204,
    "name": "Mitchell",
    "pts": 15,
-   "projRank": 208,
+   "projRank": 207,
    "proj": 1.6
   },
   {
    "id": 330,
    "name": "Bogle",
    "pts": 14,
-   "projRank": 100,
-   "proj": 2.8
+   "projRank": 99,
+   "proj": 2.9
   },
   {
    "id": 379,
    "name": "Isak",
    "pts": 13,
-   "projRank": 9,
+   "projRank": 8,
    "proj": 7.2
   },
   {
    "id": 453,
    "name": "Barnes",
    "pts": 12,
-   "projRank": 124,
+   "projRank": 126,
    "proj": 2.5
   },
   {
    "id": 504,
    "name": "Vuskovic",
    "pts": 12,
-   "projRank": 89,
+   "projRank": 91,
    "proj": 3
   },
   {
    "id": 98,
    "name": "Janelt",
    "pts": 11,
-   "projRank": 57,
+   "projRank": 56,
    "proj": 4
   },
   {
    "id": 367,
    "name": "Gakpo",
    "pts": 11,
-   "projRank": 17,
+   "projRank": 18,
    "proj": 6.2
   },
   {
@@ -125,7 +126,7 @@
  ],
  "channel": {
   "GK": {
-   "proj": 1.5,
+   "proj": 1.6,
    "actual": 1.8
   },
   "DEF": {
@@ -146,9 +147,10 @@
   "right": 5
  },
  "lessons": [
-  "Advised triple captain was not played.",
-  "Cards in the advised XI: Ajayi, De Cuyper, Palmer, João Pedro.",
-  "Hauls the model did not see: Mitchell 15 (ranked 208), Bogle 14 (ranked 100), Barnes 12 (ranked 124), Vuskovic 12 (ranked 89).",
+  "Advised free hit was not played.",
+  "Captain B.Fernandes (2) vs the top 200's Haaland (9, 97%).",
+  "Cards in the advised XI: Ajayi, De Cuyper, M.Sangaré, João Pedro.",
+  "Hauls the model did not see: Mitchell 15 (ranked 207), Bogle 14 (ranked 99), Barnes 12 (ranked 126), Vuskovic 12 (ranked 91).",
   "Price calls weak: 5 of 71 right."
  ]
 }

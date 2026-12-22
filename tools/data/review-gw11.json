@@ -2,13 +2,13 @@
  "gw": 11,
  "entry": 2769173,
  "advice": {
-  "points": 35,
+  "points": 32,
   "hitCost": 0,
   "chip": null,
   "transfers": [
    [
-    "Calvert-Lewin",
-    "Barry"
+    "Gomez",
+    "Groß"
    ]
   ],
   "captain": "Haaland",
@@ -31,7 +31,7 @@
   }
  },
  "average": 35,
- "rho": 0.467,
+ "rho": 0.462,
  "noShows": [],
  "cards": [],
  "missedHauls": [
@@ -39,56 +39,56 @@
    "id": 86,
    "name": "Lewis-Potter",
    "pts": 16,
-   "projRank": 68,
+   "projRank": 69,
    "proj": 3.3
   },
   {
    "id": 336,
    "name": "Okafor",
    "pts": 15,
-   "projRank": 230,
+   "projRank": 232,
    "proj": 1.6
   },
   {
    "id": 60,
    "name": "Hill",
    "pts": 14,
-   "projRank": 20,
-   "proj": 4.4
+   "projRank": 19,
+   "proj": 4.6
   },
   {
    "id": 366,
    "name": "Wirtz",
    "pts": 14,
-   "projRank": 27,
+   "projRank": 29,
    "proj": 4
   },
   {
    "id": 295,
    "name": "McBurnie",
    "pts": 13,
-   "projRank": 56,
-   "proj": 3.4
+   "projRank": 77,
+   "proj": 3.2
   },
   {
    "id": 369,
    "name": "Ngumoha",
    "pts": 13,
-   "projRank": 294,
+   "projRank": 291,
    "proj": 1.1
   },
   {
    "id": 601,
    "name": "Williams-Barnett",
    "pts": 13,
-   "projRank": 191,
+   "projRank": 194,
    "proj": 2
   },
   {
    "id": 211,
    "name": "Yeremy",
    "pts": 12,
-   "projRank": 111,
+   "projRank": 117,
    "proj": 2.8
   }
  ],
@@ -115,7 +115,7 @@
   "right": 4
  },
  "lessons": [
-  "Hauls the model did not see: Lewis-Potter 16 (ranked 68), Okafor 15 (ranked 230), Ngumoha 13 (ranked 294), Williams-Barnett 13 (ranked 191), Yeremy 12 (ranked 111).",
+  "Hauls the model did not see: Lewis-Potter 16 (ranked 69), Okafor 15 (ranked 232), McBurnie 13 (ranked 77), Ngumoha 13 (ranked 291), Williams-Barnett 13 (ranked 194), Yeremy 12 (ranked 117).",
   "Price calls weak: 4 of 26 right."
  ]
 }

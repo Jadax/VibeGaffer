@@ -2,18 +2,28 @@
  "gw": 4,
  "entry": 2769173,
  "advice": {
-  "points": 83,
+  "points": 91,
   "hitCost": 0,
-  "chip": null,
+  "chip": "bench_boost",
   "transfers": [
    [
+    "Maguire",
+    "Ajer"
+   ],
+   [
+    "Guéhi",
+    "Calafiori"
+   ],
+   [
     "Ndiaye",
-    "Groß"
+    "Tavernier"
    ]
   ],
-  "captain": "Isak",
-  "captainPoints": 2,
-  "chipsAdvised": []
+  "captain": "Haaland",
+  "captainPoints": 9,
+  "chipsAdvised": [
+   "bench_boost"
+  ]
  },
  "manager": {
   "points": 59,
@@ -32,74 +42,81 @@
   }
  },
  "average": 69,
- "rho": 0.527,
+ "rho": 0.53,
  "noShows": [],
- "cards": [],
+ "cards": [
+  {
+   "id": 68,
+   "name": "Tavernier",
+   "yc": 1,
+   "rc": 0
+  }
+ ],
  "missedHauls": [
   {
    "id": 124,
    "name": "Groß",
    "pts": 17,
    "projRank": 13,
-   "proj": 5.6
+   "proj": 5.5
   },
   {
    "id": 94,
    "name": "Schade",
    "pts": 15,
-   "projRank": 27,
+   "projRank": 30,
    "proj": 4.7
   },
   {
    "id": 330,
    "name": "Bogle",
    "pts": 15,
-   "projRank": 22,
+   "projRank": 25,
    "proj": 4.9
   },
   {
    "id": 1,
    "name": "Raya",
    "pts": 14,
-   "projRank": 25,
-   "proj": 4.7
+   "projRank": 20,
+   "proj": 4.9
   },
   {
    "id": 305,
    "name": "Davis",
    "pts": 14,
-   "projRank": 102,
+   "projRank": 104,
    "proj": 3
   },
   {
    "id": 286,
    "name": "Belloumi",
    "pts": 13,
-   "projRank": 84,
-   "proj": 3.2
+   "projRank": 78,
+   "proj": 3.3
   },
   {
    "id": 116,
    "name": "Dunk",
    "pts": 12,
-   "projRank": 89,
-   "proj": 3.1
+   "projRank": 69,
+   "proj": 3.4
   },
   {
    "id": 165,
    "name": "João Pedro",
    "pts": 12,
    "projRank": 4,
-   "proj": 7.4
+   "proj": 7.1
   }
  ],
  "channel": {
   "GK": {
-   "proj": 1.6,
+   "proj": 1.7,
    "actual": 2.2
   },
   "DEF": {
-   "proj": 2.5,
+   "proj": 2.6,
    "actual": 2.5
   },
   "MID": {
@@ -107,7 +124,7 @@
    "actual": 2.6
   },
   "FWD": {
-   "proj": 2.7,
+   "proj": 2.6,
    "actual": 3
   }
  },
@@ -116,9 +133,10 @@
   "right": 5
  },
  "lessons": [
-  "Captain Isak (2) vs the top 200's Palmer (5, 54%).",
-  "Hauls the model did not see: Davis 14 (ranked 102), Belloumi 13 (ranked 84), Dunk 12 (ranked 89).",
-  "GK under-projected: 1.6 vs 2.2 per player.",
+  "Advised bench boost was not played.",
+  "Captain Haaland (9) vs the top 200's Palmer (5, 54%).",
+  "Cards in the advised XI: Tavernier.",
+  "Hauls the model did not see: Davis 14 (ranked 104), Belloumi 13 (ranked 78), Dunk 12 (ranked 69).",
   "Price calls weak: 5 of 61 right."
  ]
 }
