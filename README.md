@@ -1,4 +1,4 @@
-# VibeGaffer v6.7.2
+# VibeGaffer v6.7.3
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.7.3 | - | Exact budget maths: the transfer optimizer and planner allowed a "+0.1m tolerance" on buying prices, so with £0.0m bank it recommended Rudoni (sells £5.0m) -> Gomez (£5.1m) — FPL shows budget -£0.1m and rejects it. All affordability checks (optimizer phases, planner, draft budget, roll-value) now use exact tenths; `validateTransferBatch` also checks the bank before the Copilot sends a batch. |
 | v6.7.2 | - | Chip-window guard: a trigger recommendation whose week fell outside the current chip window was kept as-is, so the GW16 Copilot advised "Triple Captain GW21" while the first-half Triple Captain expires at GW19. Out-of-window trigger picks are now dropped and the window planner re-places the chip in view. |
 | v6.7.1 | - | The formation list was missing two FPL-legal shapes, 5-2-3 and 3-6-1, so the best-XI picker never considered them (a higher-xP third forward was benched behind a lower-xP midfielder) and the alternate-formations advice omitted them. All 9 legal shapes are now listed. |
 | v6.7.0 | - | Overhaul from the GW16 review. (1) The fixture model now blends the bookmaker goals total line (over/under) as well as 1X2, so high-total mismatches like MCI vs HUL no longer sit at a flat 2.75-goal projection. (2) Free Hit advice is measured, not guessed: a new `VG.freeHitGain` builds the best free 15 for the squad's value and compares its XI with your own best XI that week, so the "use it or lose it" window recommends the week the chip is actually worth points. (3) Transfer discipline: the default minimum upgrade bar now scales with the horizon (0.35 xP/GW, floor 1.0) so a free transfer isn't burned on a ~1-point move. |

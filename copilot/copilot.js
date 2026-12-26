@@ -318,7 +318,7 @@
     // and the resulting squad must obey the 15-man / position / max-3-per-club
     // rules. Advice built from a stale squad used to fail with an opaque 400
     // (transfer_team_limit_reached); fail here with a readable reason instead.
-    const chk = VG.validateTransferBatch(team.picks, plan.transfersOut, plan.transfersIn);
+    const chk = VG.validateTransferBatch(team.picks, plan.transfersOut, plan.transfersIn, { bank: team.bank });
     if (!chk.ok) throw new Error('Transfers blocked: ' + chk.problems.join(' ') + ' Refresh the panel (your squad may have changed).');
     const text = pairs.map(([o, n]) => `${o.name} -> ${n.name}`).join('\n');
     const hits = plan.hitCost ? `\n\nThis costs ${plan.hitCost} points in hits.` : '';
@@ -355,7 +355,7 @@
     }
     const text = pairs.map(([o, n]) => `${VG.playerName(VG.players[o.element])} -> ${n.name}`).join('\n');
     if (!ask(auto, `Play your ${label} for GW${lineup.gw} with these ${pairs.length} changes?\n\n${text}\n\nA chip cannot be undone once the deadline passes.`)) return;
-    const chk = VG.validateTransferBatch(team.picks, pairs.map(p => p[0]), pairs.map(p => p[1]));
+    const chk = VG.validateTransferBatch(team.picks, pairs.map(p => p[0]), pairs.map(p => p[1]), { bank: team.bank });
     if (!chk.ok) throw new Error(`${label} blocked: ` + chk.problems.join(' '));
     await apiPost('transfers/', {
       chip: CHIP_API[c.key], entry: team.entry, event: lineup.gw,

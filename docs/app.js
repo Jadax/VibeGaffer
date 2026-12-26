@@ -1843,7 +1843,7 @@ VG.optimizeDraft = (players, budget = 100, fixtures = [], startGW = 1, nGWs = 12
     seeds.filter(Boolean).forEach(function(p) {
       const slotsLeft = 15 - squad.length - 1;
       const reserve = slotsLeft * 3.5;
-      if (spent + p.price + reserve <= budget + 0.1 && (clubCounts[p.teamId] || 0) < 3) {
+      if (spent + p.price + reserve <= budget + 1e-9 && (clubCounts[p.teamId] || 0) < 3) {
         addPlayer(p);
       }
     });
@@ -1883,7 +1883,7 @@ VG.optimizeDraft = (players, budget = 100, fixtures = [], startGW = 1, nGWs = 12
         const extra = pid === posKey ? posNeeded1b[pk] - 1 : posNeeded1b[pk];
         reserveForOthers += extra * (minCostPerPos[pid] || 4.0);
       });
-      if (spent + p.price + reserveForOthers > budget + 0.1) continue;
+      if (spent + p.price + reserveForOthers > budget + 1e-9) continue;
       addPlayer(p);
       posNeeded1b[posKey]--;
       if (posNeeded1b[posKey] <= 0) delete posNeeded1b[posKey];
@@ -1902,7 +1902,7 @@ VG.optimizeDraft = (players, budget = 100, fixtures = [], startGW = 1, nGWs = 12
         if (inSquad.has(p.id)) continue;
         if (!posNeeded2[p.positionId]) continue;
         if ((clubCounts[p.teamId] || 0) >= 3) continue;
-        if (spent + p.price > budget + 0.1) continue;
+        if (spent + p.price > budget + 1e-9) continue;
         addPlayer(p);
         posNeeded2[p.positionId]--;
         if (posNeeded2[p.positionId] <= 0) delete posNeeded2[p.positionId];
@@ -2374,7 +2374,7 @@ VG.teamIdOf = (pOrId) => {
 // Returns { ok, problems[] }. The optimizer already respects these rules; this
 // is the safety net for advice built from a stale squad (the "you don't own
 // that player" case) or any future path that forgets one of them.
-VG.validateTransferBatch = (currentSquad, outs, ins) => {
+VG.validateTransferBatch = (currentSquad, outs, ins, opts) => {
   const problems = [];
   const squad = (currentSquad || []).map(sp => sp.element != null ? sp.element : sp.id);
   const outIds = (outs || []).map(o => (o.element != null ? o.element : o.id));
@@ -2382,6 +2382,29 @@ VG.validateTransferBatch = (currentSquad, outs, ins) => {
   const owned = new Set(squad);
   outIds.forEach(id => { if (!owned.has(id)) problems.push(`Can't sell #${id}: not in your squad.`); });
   if (outIds.length !== inIds.length) problems.push(`Unbalanced batch: ${outIds.length} out, ${inIds.length} in.`);
+
+  // Budget: FPL rejects the batch if the bank goes negative. Selling prices are
+  // exact tenths (from my-team picks); buying prices are current prices. The
+  // optimizer now uses the same exact maths — this is the last safety net
+  // (the old "+0.1m tolerance" produced Rudoni £5.0 -> Gomez £5.1 at £0.0m bank).
+  if (opts && opts.bank != null) {
+    const rows = (currentSquad || []).map(sp => ({ id: sp.element != null ? sp.element : sp.id, sp: sp.selling_price != null ? sp.selling_price : null }));
+    const sellOf = (id) => {
+      const row = rows.find(x => x.id === id);
+      const p = VG.players[id];
+      return row && row.sp != null ? row.sp / 10 : (p ? p.now_cost / 10 : 0);
+    };
+    const buyOf = (id) => {
+      const p = VG.players[id];
+      return p ? p.now_cost / 10 : 0;
+    };
+    const cashIn = outIds.reduce((s, id) => s + sellOf(id), 0);
+    const cashOut = inIds.reduce((s, id) => s + buyOf(id), 0);
+    const net = +(cashOut - cashIn).toFixed(1);
+    if (net > +(Number(opts.bank) || 0).toFixed(1) + 1e-9) {
+      problems.push(`Costs £${net.toFixed(1)}m more than you sell — only £${(Number(opts.bank) || 0).toFixed(1)}m in the bank.`);
+    }
+  }
 
   // Build the squad the batch would produce and check FPL's composition rules.
   const outSet = new Set(outIds);
@@ -2474,7 +2497,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       VG.validTransfer(p, constraints) &&
       teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
-      p.price <= cPrice + bank + 0.1 &&
+      p.price <= cPrice + bank + 1e-9 &&
       p.totalXP > cXP.totalXP + minGain
     ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
 
@@ -2546,7 +2569,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       VG.validTransfer(p, constraints) &&
       teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
-      p.price <= cPrice + bank + 0.1
+      p.price <= cPrice + bank + 1e-9
     ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
     if (replacements.length > 0) {
       const best = replacements[0];
@@ -2570,7 +2593,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
     if (usedIds.has(c.in.id)) continue;
     if (soldIds.has(c.out.id)) continue;
     if (!teamRoomFor(c.out.id, c.in.id)) continue;
-    if (spent + c.cost > bank + 0.1) continue;
+    if (spent + c.cost > bank + 1e-9) continue;
     outPlayers.push(c.out);
     inPlayers.push(c.in);
     spent += c.cost;
@@ -2595,7 +2618,7 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
     if (outPlayers.length >= hitCap) break;
     if (soldIds.has(c.out.id) || usedIds.has(c.in.id)) continue;
     if (!teamRoomFor(c.out.id, c.in.id)) continue;
-    if (spent + c.cost > bank + 0.1) continue;
+    if (spent + c.cost > bank + 1e-9) continue;
     outPlayers.push(c.out);
     inPlayers.push(c.in);
     spent += c.cost;
@@ -2687,9 +2710,9 @@ VG.planSquad = (picks, allXP, bank, freeTransfers, gw, horizon, constraints, chi
 VG.freeHitGain = (squad, allXP, fixtures, gw) => {
   if (!squad || squad.length < 11 || !allXP || !allXP.length || !fixtures) return { gain: 0, ownXP: 0, fhXP: 0 };
   const value = squad.reduce((s, p) => s + (p.price || 0), 0);
-  // Floor at £84m: the greedy draft needs a feasible bench budget, and a real
-  // FPL squad's value is ~£100m anyway.
-  const budget = Math.min(105, Math.max(84, value + 1.0));
+  // Floor at £86m: the greedy draft needs a feasible bench budget (it fails
+  // below this with strict pricing), and a real FPL squad is ~£100m anyway.
+  const budget = Math.min(105, Math.max(86, value + 1.0));
   const ownPick = VG.computePerGWPicks(squad, gw, fixtures);
   const ownXP = (ownPick && ownPick.gwTotalXP) || 0;
   const best = VG.optimizeDraft(allXP, budget, fixtures, gw, 1, { key: "gwXP" });
@@ -3334,7 +3357,7 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
       const candidates = allXP.filter(p =>
         !currentSquadIds.has(p.id) && !usedIds.has(p.id) &&
         p.positionId === weak.positionId && VG.isAvailable(p) &&
-        p.price <= weak.price + remainingBank + 0.5
+        p.price <= weak.price + remainingBank + 1e-9
       );
 
       for (const cand of candidates) {
@@ -3365,7 +3388,7 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
     for (const opt of transferOpts) {
       if (gwTransfer.transfers.length >= 5) break; // Max 5 transfers per GW
       if (!currentSquadIds.has(opt.out.id)) continue; // Slot already moved this GW
-      if (opt.cost > remainingBank + 0.1) continue;
+      if (opt.cost > remainingBank + 1e-9) continue;
       if (usedIds.has(opt.in.id)) continue;
       if (currentSquadIds.has(opt.in.id)) continue;
       if (!teamRoomFor(opt.out.id, opt.in.id)) continue;
@@ -4898,7 +4921,7 @@ VG.rollValue = (squad, allXP, fixtures, gw, horizon, bank) => {
   if (cheapest) {
     const spendable = (cheapest.price || 0) + (bank || 0);
     const best = allXP
-      .filter(p => !ownIds.has(p.id) && (p.price || 99) <= spendable + 0.1 && VG.isAvailable(p))
+      .filter(p => !ownIds.has(p.id) && (p.price || 99) <= spendable + 1e-9 && VG.isAvailable(p))
       .sort((a, b) => (b.totalXP || 0) - (a.totalXP || 0))[0];
     if (best) {
       spendXP = project([...ownIds].filter(id => id !== cheapest.id).concat([best.id]));

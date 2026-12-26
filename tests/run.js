@@ -405,6 +405,51 @@ check("transfer bar scales with the horizon (marginal move blocked)", (() => {
   added.forEach(id => delete VG.players[id]);
   return longH.transfersIn.length === 0 && shortH.transfersIn.length === 1;
 })());
+// v6.7.3: budget is exact (tenths). The old "+0.1m tolerance" let the optimizer
+// recommend Rudoni (sells £5.0m) -> Gomez (£5.1m) with £0.0m bank, which FPL
+// rejects (budget -£0.1m).
+check("transfer optimizer never recommends a move it can't afford", (() => {
+  const added = [];
+  const mk = (id, pos, team, xp, price) => {
+    VG.players[id] = { id, element_type: pos, team, status: "a", web_name: "P" + id, now_cost: Math.round(price * 10) };
+    added.push(id);
+    return { id, positionId: pos, teamId: team, totalXP: xp, price, position: VG.POSITIONS[pos], name: "P" + id, status: "a" };
+  };
+  // MID bought at £5.0m (sells for 5.0), £0.0m bank; the upgrade costs £5.1m.
+  const squad = [{ element: 8501, selling_price: 50 }, { element: 8502, selling_price: 50 }];
+  mk(8501, 3, 1, 10, 5.0); mk(8502, 2, 1, 10, 5.0);
+  const tooDear = VG.optimizeTransfers(squad, [
+    mk(8501, 3, 1, 10, 5.0), mk(8502, 2, 1, 10, 5.0), mk(7501, 3, 5, 30, 5.1)
+  ], 0, 1, 1, 5, {});
+  const affordable = VG.optimizeTransfers(squad, [
+    mk(8501, 3, 1, 10, 5.0), mk(8502, 2, 1, 10, 5.0), mk(7502, 3, 5, 30, 5.0)
+  ], 0, 1, 1, 5, {});
+  added.forEach(id => delete VG.players[id]);
+  return tooDear.transfersIn.length === 0 && affordable.transfersIn.length === 1 && affordable.transfersIn[0].id === 7502;
+})());
+check("validateTransferBatch rejects a batch that exceeds the bank", (() => {
+  const added = [];
+  const mk = (id, pos, team, cost) => {
+    VG.players[id] = { id, element_type: pos, team, status: "a", now_cost: cost };
+    added.push(id);
+    return id;
+  };
+  // 15-man legal squad (2 GK / 5 DEF / 5 MID / 3 FWD), <=3 per club, all £4.5m
+  // except the out player (sells £5.0m).
+  const rows = [];
+  const add = (pos, team, sp, n) => { for (let i = 0; i < n; i++) { const id = 8600 + rows.length; mk(id, pos, team, 45); rows.push({ element: id, selling_price: sp || 45 }); } };
+  add(1, 1, 0, 1); add(1, 2, 0, 1);
+  add(2, 1, 0, 1); add(2, 2, 0, 1); add(2, 7, 0, 1); add(2, 8, 0, 1); add(2, 9, 0, 1);
+  add(3, 1, 0, 1); add(3, 7, 0, 1); add(3, 8, 0, 1); add(3, 10, 0, 1); add(3, 11, 0, 1);
+  add(4, 8, 0, 1); add(4, 9, 0, 1); add(4, 10, 0, 1);
+  const outRow = rows.find(r => { const p = VG.players[r.element]; return p.element_type === 3 && p.team === 1; });
+  outRow.selling_price = 50; // sells for £5.0m
+  const inId = 7777; mk(inId, 3, 5, 51); // £5.1m
+  const broke = VG.validateTransferBatch(rows, [{ id: outRow.element }], [{ id: inId }], { bank: 0 });
+  const ok = VG.validateTransferBatch(rows, [{ id: outRow.element }], [{ id: inId }], { bank: 0.1 });
+  added.forEach(id => delete VG.players[id]);
+  return !broke.ok && broke.problems.some(p => /more than you sell/.test(p)) && ok.ok;
+})());
 
 // v5.17: user-tunable transfer constraints (FFHub "transfer preferences" idea).
 check("validTransfer honours avoidTeams", (() => {
