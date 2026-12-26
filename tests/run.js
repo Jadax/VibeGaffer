@@ -144,6 +144,16 @@ check("Draft has no more than three players per club", Math.max(...Object.values
 }, {}))) <= 3);
 check("Draft has a legal starting formation", draft.formation.DEF + draft.formation.MID + draft.formation.FWD === 10);
 check("Draft has captain and vice-captain", draft.gotCap.length === 2);
+// v6.7.4: per-GW captain candidates must use the shared ceiling-based helper
+// (attackers first + top-200 captain share), not an inline "top 2 non-GK".
+check("per-GW captain candidates use the ceiling-based attacker helper", (() => {
+  const gp = draft.gwPicks && draft.gwPicks[0];
+  if (!gp || !gp.gotCap) return false;
+  const expected = VG.topCaptainCandidates(gp.starting, "gwXP").map(p => p.id);
+  return gp.gotCap.length === 2 &&
+    gp.gotCap.every(p => p.positionId === 3 || p.positionId === 4) &&
+    gp.gotCap.map(p => p.id).join(",") === expected.join(",");
+})());
 check(
   "Repeated optimization returns the same squad",
   draft.squad.map(p => p.id).sort((a, b) => a - b).join(",") ===

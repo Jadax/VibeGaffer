@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FPL Copilot by VibeGaffer
 // @namespace    vibegaffer-copilot
-// @version      6.7.3
+// @version      6.7.4
 // @description  The VibeGaffer engine inside the FPL site: transfers, lineup, captain and chips for your real team, with an optional lineup autopilot.
 // @author       Tushant Sharma
 // @match        https://fantasy.premierleague.com/*
@@ -23,7 +23,7 @@
 (() => {
   'use strict';
   if (window.top !== window.self) return;
-  const VERSION = '6.7.3';
+  const VERSION = '6.7.4';
   const SITE = 'https://vibegaffer.astraiva.app';
   // FPL API calls go through the page's own fetch so they carry the signed-in
   // session. The sandbox's fetch did not, and v6.1 ran read-only for a
@@ -1925,7 +1925,11 @@
 
       const { formation: bestFormation, starting, bench } = VG.pickBestXI(gwXP, "gwXP");
 
-      const cap = [...starting].filter(p => p.positionId !== 1).sort((a, b) => b.gwXP - a.gwXP);
+      // Use the shared ceiling-based candidate helper (Golden Rule 1): attackers
+      // first + the top-200 captain share. This used to be an inline "top 2
+      // non-GK" sort, so the vice-captain could be a defender even after the
+      // captaincy fix (e.g. Gabriel vice in GW17).
+      const gotCap = VG.topCaptainCandidates(starting, "gwXP");
       const gwTotalXP = +starting.reduce((s, p) => s + (p.gwXP || 0), 0).toFixed(2);
       const gwBenchXP = +bench.reduce((s, p) => s + (p.gwXP || 0), 0).toFixed(2);
 
@@ -1936,7 +1940,7 @@
         bench: bench.slice(0, 4),
         gwTotalXP,
         gwBenchXP,
-        gotCap: cap.slice(0, 2),
+        gotCap,
         dgwPlayers: gwXP.filter(p => {
           const f = VG.teamFixtures(fixtures, gw, p.teamId);
           return f.length >= 2;
