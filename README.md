@@ -550,3 +550,15 @@ Test coverage:
 - **License**: Proprietary
 - **Live URL**: https://vibegaffer.astraiva.app/
 - **Last Updated**: August 2026
+
+<!-- astraiva-footer -->
+---
+
+## More from Astraiva
+
+VibeGaffer is part of the [Astraiva](https://astraiva.app/) catalogue by Tushant Sharma.
+
+- Product page: https://astraiva.app/apps/vibegaffer.html
+- Live app: https://vibegaffer.astraiva.app/
+- All apps, games and tools: https://astraiva.app/
+- Support the studio: https://ko-fi.com/jadax
