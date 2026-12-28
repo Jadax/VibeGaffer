@@ -610,7 +610,9 @@ VG.MODEL = {
   epAnchor: true,              // early-season (GW1-5) blend toward FPL's ep_next
   ceiling: true,               // premium captaincy ceiling multiplier
   benchWeight: 0.1,            // ILP: a bench player's xP counts 10% (auto-subs only)
+  benchWeightGK: 0.03,         // ILP: a benched goalkeeper almost never plays (open-fpl-solver bench_weights[0]=0.03)
   captainWeight: 1.0,          // ILP: the captain's xP counts once more
+  viceWeight: 0.1,             // ILP: the vice-captain's xP counts a little once more (open-fpl-solver vcap_weight)
   eliteWeight: 0.3,            // top-200 managers' starting share last GW (tools/fetch-elite.js); 0 = off
   captainEliteWeight: 0.25,    // top-200 captain share nudge in captain selection (0 = pure xP)
   // Residual-bias correction by position x price band, re-fitted weekly by
@@ -817,6 +819,12 @@ VG.minutesModel = (p) => {
     : p.status === "d" ? 0.75 : 1;
   pStart *= avail * (M.congestion ? VG.congestionMultiplier(VG.allFixtures, p.team, VG._projGW || 1) : 1);
   pSub *= avail;
+
+  // AIrsenal's PlayerRisk: the FPL API's scout_risks list says in advance which
+  // gameweek a player will miss (e.g. a loanee ineligible against their parent
+  // club — gameweek 27 below). Those gameweeks must project zero minutes.
+  const riskGW = VG._projGW || 1;
+  if (Array.isArray(p.scout_risks) && p.scout_risks.some(r => r && r.gameweek === riskGW)) { pStart = 0; pSub = 0; }
 
   const p60GivenStart = Math.min(0.98, Math.max(0.35, 0.5 + (mps - 60) / 50));
   const p60 = pStart * p60GivenStart;
@@ -2141,27 +2149,34 @@ VG.optimizeDraftILP = async (players, budget = 100, fixtures = [], startGW = 1, 
     return { mode: "draft", squad: [], starting: [], bench: [], formation: { DEF: 4, MID: 4, FWD: 2 }, totalCost: 0, budgetRemaining: budget, totalXP: 0, benchXP: 0, gotCap: [], gwPicks: [], key };
   }
 
-  // Build CPLEX .lp problem. Per player: x = in squad, s = starts, c = captain.
+  // Build CPLEX .lp problem. Per player: x = in squad, s = starts, c = captain,
+  // v = vice-captain (borrowed from open-fpl-solver: vcap_weight 0.1, and the
+  // bench GK weighs almost nothing because a benched keeper almost never plays).
   // FPL scores the XI plus the captain twice; the bench only scores through
   // auto-subs. Maximising the plain 15-man total valued a bench player like a
   // starter and the captaincy at nothing, so wildcards sold Haaland for depth
   // (GW10 review: every one of the top 200 owned and captained him).
   const benchW = VG.MODEL.benchWeight, capW = VG.MODEL.captainWeight;
+  const benchWGK = VG.MODEL.benchWeightGK != null ? VG.MODEL.benchWeightGK : benchW;
+  const viceW = VG.MODEL.viceWeight != null ? VG.MODEL.viceWeight : 0.1;
   const coef = v => String(+v.toFixed(4));
   let lp = 'Maximize\n obj:';
   const terms = [];
   for (let i = 0; i < n; i++) {
     const xp = Math.max(players[i][key] || 0, 0);
     if (xp <= 0) continue;
-    terms.push(coef(xp * benchW) + ' x' + i, coef(xp * (1 - benchW)) + ' s' + i, coef(xp * capW) + ' c' + i);
+    const bw = players[i].positionId === 1 ? benchWGK : benchW;
+    terms.push(coef(xp * bw) + ' x' + i, coef(xp * (1 - bw)) + ' s' + i, coef(xp * capW) + ' c' + i, coef(xp * viceW) + ' v' + i);
   }
   lp += ' ' + terms.join(' + ');
 
   lp += '\nSubject To\n';
-  // Starters come from the squad, the captain from the starters.
-  for (let i = 0; i < n; i++) lp += ' st' + i + ': s' + i + ' - x' + i + ' <= 0\n cp' + i + ': c' + i + ' - s' + i + ' <= 0\n';
+  // Starters come from the squad, the captain from the starters; the vice is a
+  // starter who is not the captain.
+  for (let i = 0; i < n; i++) lp += ' st' + i + ': s' + i + ' - x' + i + ' <= 0\n cp' + i + ': c' + i + ' - s' + i + ' <= 0\n vp' + i + ': v' + i + ' - s' + i + ' <= 0\n vc' + i + ': v' + i + ' + c' + i + ' <= 1\n';
   lp += ' xi: ' + players.map((_, i) => 's' + i).join(' + ') + ' = 11\n';
   lp += ' cap: ' + players.map((_, i) => 'c' + i).join(' + ') + ' = 1\n';
+  lp += ' vcap: ' + players.map((_, i) => 'v' + i).join(' + ') + ' = 1\n';
   // A legal formation: 1 GK, 3-5 DEF, 2-5 MID, 1-3 FWD.
   [[1, 1, 1], [2, 3, 5], [3, 2, 5], [4, 1, 3]].forEach(([pos, lo, hi]) => {
     const v = players.map((p, i) => (p.positionId === pos ? 's' + i : null)).filter(Boolean);
@@ -2207,9 +2222,9 @@ VG.optimizeDraftILP = async (players, budget = 100, fixtures = [], startGW = 1, 
 
   // Bounds + Binary
   lp += 'Bounds\n';
-  for (let i = 0; i < n; i++) lp += ' 0 <= x' + i + ' <= 1\n 0 <= s' + i + ' <= 1\n 0 <= c' + i + ' <= 1\n';
+  for (let i = 0; i < n; i++) lp += ' 0 <= x' + i + ' <= 1\n 0 <= s' + i + ' <= 1\n 0 <= c' + i + ' <= 1\n 0 <= v' + i + ' <= 1\n';
   lp += 'Binary\n';
-  for (let i = 0; i < n; i++) lp += ' x' + i + ' s' + i + ' c' + i + '\n';
+  for (let i = 0; i < n; i++) lp += ' x' + i + ' s' + i + ' c' + i + ' v' + i + '\n';
   lp += '\nEnd\n';
 
   try {

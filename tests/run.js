@@ -631,6 +631,9 @@ const optStart = appSource.indexOf("VG.optimizeDraft =");
 const optBody = optStart >= 0 ? appSource.slice(optStart, appSource.indexOf("VG.optimizeStrategies =", optStart)) : appSource;
 check("ILP uses exact GK constraint", appSource.includes("' pos' + pos + '_exact: '"));
 check("ILP no longer allows flexible forward counts", !appSource.includes("fwd_min:"));
+// v6.8.0 (open-fpl-solver): squad ILP models the vice-captain and gives a
+// benched GK almost no weight.
+check("ILP models a vice-captain and a near-zero bench GK weight", appSource.includes(" vcap: ") && appSource.includes("viceWeight") && appSource.includes("benchWeightGK"));
 check("Optimizer no longer uses random swaps", !optBody.includes("Math.random()"));
 check("Pitch is inverted per FPL-opposite request (GK row at top)", appSource.includes('{ pos: 1, label: "GK", y: 18 }'));
 
@@ -1742,6 +1745,19 @@ check("goals conceded cost defenders points but not midfielders", (() => {
       VG.oddsData = savedOdds; VG._teamRatesCache = savedCache;
       return withLineTotal > noLineTotal + 0.5;
     })());
+    // v6.8.0 (AIrsenal db-check style sanity): the goal distribution must be a
+    // proper PMF and the team "n" must equal the finished fixtures count.
+    check("negative-binomial goal PMF sums to 1", (() => {
+      const sum = VG._negBinPmf(1.39, 11, 80).reduce((s, x) => s + x, 0);
+      return Math.abs(sum - 1) < 0.01;
+    })());
+    check("teamRates games played equals the finished fixture count per team", (() => {
+      const played = {};
+      fixtures.filter(f => f.finished && f.team_h_score != null).forEach(f => {
+        played[f.team_h] = (played[f.team_h] || 0) + 1; played[f.team_a] = (played[f.team_a] || 0) + 1;
+      });
+      return Object.keys(VG.teams).every(id => ((VG.teamRates().teams[id] || {}).n || 0) === (played[id] || 0));
+    })());
     check("negative binomial gives more clean sheets than Poisson at the same mean", VG._negBinPmf(1.39, 11, 0)[0] > Math.exp(-1.39));
     check("1 point per 3 saves is a Poisson floor, not saves/3.5*3", Math.abs(VG._poissonFloorDiv(3, 3) - 0.6646) < 0.002);
     // FPL pays 1 point per 3 saves. Pin the channel with a CONTROLLED keeper
@@ -1825,6 +1841,28 @@ check("goals conceded cost defenders points but not midfielders", (() => {
     } finally {
       raw.chance_of_playing_next_round = saved.chance; raw.status = saved.status;
       VG._projGW = savedGW;
+    }
+  }
+
+  // v6.8.0 (AIrsenal PlayerRisk): scout_risks with a gameweek means the player
+  // is certain to miss that GW (e.g. a loanee ineligible v parent club).
+  {
+    const fit = allXP.find(p => p.positionId === 4 && VG.teamFixtures(fixtures, 10, p.teamId).length === 1)
+      || allXP.find(p => p.positionId === 3 && VG.teamFixtures(fixtures, 10, p.teamId).length === 1);
+    const raw = VG.players[fit.id];
+    const fx = VG.teamFixtures(fixtures, 10, fit.teamId)[0];
+    const info = VG.fixtureInfo(fx, fit.teamId);
+    const savedGW = VG._projGW, savedRisks = raw.scout_risks;
+    VG._projGW = 10;
+    try {
+      raw.scout_risks = [{ property: "loan_ineligible", gameweek: 10, notes: "" }];
+      const blocked = VG.computeFixtureXP(fit.id, info.oppId, info.isHome, info.fdr);
+      VG._projGW = 11;
+      const other = VG.computeFixtureXP(fit.id, info.oppId, info.isHome, info.fdr);
+      check("scout_risks zeroes a player's projection in the flagged gameweek", blocked.xp <= 0.1 + 1e-9 && blocked.xMins === 0);
+      check("scout_risks do not affect other gameweeks", other.xp > blocked.xp);
+    } finally {
+      raw.scout_risks = savedRisks; VG._projGW = savedGW;
     }
   }
 
