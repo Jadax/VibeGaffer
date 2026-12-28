@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FPL Copilot by VibeGaffer
 // @namespace    vibegaffer-copilot
-// @version      6.9.0
+// @version      6.9.1
 // @description  The VibeGaffer engine inside the FPL site: transfers, lineup, captain and chips for your real team, with an optional lineup autopilot.
 // @author       Tushant Sharma
 // @match        https://fantasy.premierleague.com/*
@@ -23,7 +23,7 @@
 (() => {
   'use strict';
   if (window.top !== window.self) return;
-  const VERSION = '6.9.0';
+  const VERSION = '6.9.1';
   const SITE = 'https://vibegaffer.astraiva.app';
   // FPL API calls go through the page's own fetch so they carry the signed-in
   // session. The sandbox's fetch did not, and v6.1 ran read-only for a

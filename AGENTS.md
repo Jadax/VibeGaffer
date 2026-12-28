@@ -1,193 +1,211 @@
 # AGENTS.md — VibeGaffer
 
-Primary context for AI models working on this repo. Ordered stable-first: everything above **Handover** rarely changes (cache-friendly); only the Handover tail changes per release. Start at **Golden Rules**, then the section matching your task.
+Primary context for AI agents working on this repo. Keep it lean: this file replaces the old
+per-version handover log. Only the latest state and durable conventions live here.
 
 ## Overview
 
-- **What**: FPL (Fantasy Premier League) intelligence engine — squad optimization, xP projections, transfers, captaincy, live tracking, league analysis.
-- **Architecture**: Pure static HTML/CSS/JS on GitHub Pages (no backend; a Python backend existed pre-v5.3 and was deleted). Live URL: https://vibegaffer.astraiva.app/ (CNAME → jadax.github.io). The repo is deliberately NOT linked from the live product — do not add repo links to `docs/index.html` or the README header.
-- **Data**: GitHub Actions fetchers write `docs/data/*.json` on a deadline-aware schedule; the client reads same-origin JSON only.
-- **Optimizer**: HiGHS WASM ILP (loaded from CDN) with deterministic 5-phase greedy + local-search fallback. highs-js publishes `window.Module`, **not** `window.Highs`.
-- **Author**: Tushant Sharma. Branding: Astraiva (header/footer).
+- **What**: FPL intelligence engine — xP projections, squad optimisation, transfers, chips,
+  captaincy, live GW, league analysis. Static site on GitHub Pages, no backend.
+- **Live**: https://vibegaffer.astraiva.app/ (repo NOT linked from the live product).
+- **Data**: GitHub Actions fetchers write `docs/data/*.json`; the client reads same-origin JSON.
+- **Optimizer**: HiGHS WASM ILP (jsDelivr CDN) with deterministic greedy fallback.
+- **Author**: Tushant Sharma (Astraiva).
 
-## Critical Files
+## Repo map
 
-| File | Purpose |
-|------|---------|
-| `docs/app.js` (~4640) | All analytical logic: xP engine, optimizer, chips, transfers, planner, league, live GW, renderers |
-| `docs/ui.js` (~1080) | UI orchestration: `VG.init`/`VG.run`/`preloadTabs`, delegated click actions, deadline countdown |
-| `docs/data.js` (~190) | FPL transport (`VG.fetch` with proxy chain + consent gate), cache, loaders |
-| `docs/index.html` (~167) | Markup, CSP, 10 tab shells, sidebar controls; cache-busters must match package version |
-| `docs/style.css` (~330) | All styles |
-| `docs/data/bootstrap-lite.json` | Compact player/team/event payload; preferred, `bootstrap.json` is fallback |
-| `docs/data/fixtures.json` | 380 fixtures with FDR |
-| `docs/data/understat.json` | xG/xA priors, team stats, per-fixture forecasts, foreign-league priors |
-| `docs/data/recent-form.json` | Per-player 1/3/5-round windows (inert until 2+ GWs recorded) |
-| `docs/data/history-priors.json` | Previous-season stats + `team_code` (the transfer-detection key) |
-| `docs/data/setpieces.json` | Seasonal — update takers each year |
-| `.github/workflows/` | `fetch-data` (deadline-aware), `fetch-understat`, `fetch-history-priors`, `fetch-recent-form`, `fetch-odds` (needs `ODDS_API_KEY`), `test` (node --check + npm test) |
-| `tests/run.js` (~1030) | Regression suite (`npm test`) |
-| `tools/backtest.js`, `tools/backtest-worker.js`, `tools/calibrate.js`, `tools/sweep.sh` | Walk-forward backtest against real GW results (see Engine Model) |
-| `tools/autotune.js`, `tools/review.js`, `tools/fetch-elite.js`, `.github/workflows/autotune.yml` | Weekly learning loop: top-200 picks, advice review, constant re-fit (see Self-improvement) |
-| `copilot/copilot.js` → `docs/copilot/fpl-copilot.user.js` | FPL Copilot Tampermonkey userscript; built by `npm run build:copilot` (engine embedded unchanged) |
+| Path | Purpose |
+|---|---|
+| `docs/app.js` (~4900) | Engine: xP model, ILP (draft + multi-period plan), chips, transfers, planner, league, live, renderers |
+| `docs/ui.js` (~1060) | UI orchestration: `VG.init`/`VG.run`/`preloadTabs`, delegated clicks, deadline countdown |
+| `docs/data.js` (~320) | FPL transport (`VG.fetch` relay chain), cache, enrichment loaders |
+| `docs/index.html` | Markup, CSP, 10 tab shells, sidebar. Cache-busters + badge must equal `package.json` |
+| `docs/style.css` | All styles |
+| `docs/copilot/fpl-copilot.user.js` | **Built Tampermonkey script — the file users install.** Never edit directly |
+| `copilot/copilot.js` | Userscript source (engine embedded at build). `npm run build:copilot` after ANY engine change (a test fails if stale) |
+| `docs/data/*.json` | `bootstrap-lite.json` preferred / `bootstrap.json` fallback; `fixtures`, `understat`, `odds`, `recent-form`, `history-priors`, `setpieces`, `elite`, `review`, `model-params`, `defcon`, `afdr`, `elo` |
+| `.github/workflows/` | `fetch-data` (deadline-aware), `fetch-understat`, `fetch-history-priors`, `fetch-recent-form`, `fetch-odds`, `fetch-defcon`, `fetch-afdr`, `fetch-elo`, `autotune` (Tue/Fri), `test` |
+| `tools/` | `autotune.js` (re-fit constants + bias + calib), `review.js` (compounding followed-advice season), `fetch-elite.js`, `backtest.js`/`backtest-worker.js`/`calibrate.js`, `build-copilot.js` |
+| `tools/data/` | Per-GW `elite-gw*.json` + `review-gw*.json` snapshots (inputs to `review.js` / backtest) |
+| `tests/run.js` | Regression suite (`npm test`, 438 checks) |
+| `worker/` | Optional Cloudflare relay (`src/shared-relay.js` shared; `src/cors-proxy.js` private override) |
 
-## Golden Rules (violations cause real bugs)
+## Golden rules
 
-1. **Never reimplement shared helpers.** Use: `VG.esc`, `VG.isAvailable`, `VG.fixtureFDR`, `VG.fixtureInfo`, `VG.teamFixtures`, `VG.fixturesForGW`, `VG.teamFixtureRow`, `VG.pickBestXI`, `VG.formationLegal`, `VG.countUnavailable`, `VG.hasPlayed`, `VG.topCaptainCandidates`, `VG.playerName`, `VG.fdrColor`, `VG.teamColor`, `VG.hasFitnessFlag`, `VG.setPieceBadge`, `VG._mcLambdas`, `VG._mcDrawTotal`, `VG._percentile`, `VG.transferInfo`, `VG.transferBadge`, `VG.foreignLeagueLabel`, `VG.congestionMultiplier`, `VG.predictPriceChanges`, `VG.teamRates`, `VG.fixtureLambdas`, `VG.minutesModel`, `VG._negBinPmf`, `VG._poissonFloorDiv`, `VG.playerXPEntry`.
-2. **Escape everything API-derived before `innerHTML`.** `VG.esc()` is the XSS defence (league/manager names are controlled by other FPL users). Script CSP is strict; UI actions are delegated `data-action` attributes.
-3. **All optimizer/selection code must filter injuries** via `VG.isAvailable(p)`. Doubtful players stay eligible but are flagged.
-4. **When changing a function signature, update every call site** — grep `VG.functionName(` across `app.js`, `ui.js`, `data.js`, `tests/run.js`.
-5. **Single sources of truth**: prices → `VG.predictPriceChanges`; per-player fixture lookup → `VG.fixtureInfo`. Never add a second one.
-6. **`allXP` is xP-sorted and shared.** Never sort it in place (Differentials quartile math + watchlist pool depend on the order) — sort a copy: `[...allXP].sort(...)`.
-7. **Run `node -c docs/app.js` (and ui.js/data.js) + `npm test` after every change.** Browser smoke (`python -m http.server` + tab check) for UI changes.
-8. **When editing ui.js, re-read the surrounding function before saving** — a past edit dropped the `const sel = ...` line of `renderComparison` and broke it. Verify brace balance with `node -c`.
+1. **Reuse shared helpers** — `VG.esc`, `VG.isAvailable`, `VG.fixtureInfo`, `VG.fixtureFDR`,
+   `VG.teamFixtures`, `VG.fixturesForGW`, `VG.teamFixtureRow`, `VG.pickBestXI`,
+   `VG.formationLegal`, `VG.topCaptainCandidates`, `VG.playerName`, `VG.fdrColor`,
+   `VG.teamColor`, `VG.transferInfo`, `VG.transferBadge`, `VG.foreignLeagueLabel`,
+   `VG.congestionMultiplier`, `VG.predictPriceChanges`, `VG.teamRates`, `VG.fixtureLambdas`,
+   `VG.minutesModel`, `VG._negBinPmf`, `VG._poissonFloorDiv`, `VG.playerXPEntry`,
+   `VG.teamIdOf`, `VG.validateTransferBatch`, `VG._calibMult`.
+2. **Escape API-derived strings before `innerHTML`** (`VG.esc`). Strict CSP; actions via
+   delegated `data-action` attributes.
+3. **Filter injuries** with `VG.isAvailable(p)` everywhere in selection code.
+4. **Change a signature → update every call site** (grep `VG.fn(` in `app.js`, `ui.js`,
+   `data.js`, `tests/run.js`, `copilot.js`).
+5. **Single sources of truth**: prices → `VG.predictPriceChanges`; per-player fixture →
+   `VG.fixtureInfo`; formations → `VG.FORMATIONS` (9 legal shapes); club rule → `VG.TEAM_LIMIT`/`teamIdOf`.
+6. **`allXP` is xP-sorted and shared.** Never sort in place — sort a copy.
+7. **After every change**: `node -c docs/app.js docs/ui.js docs/data.js` + `npm test`.
+   Browser smoke (`python -m http.server 8777 --directory docs`) for UI changes.
+8. **PowerShell 5.1 `Get-Content`/`Set-Content` mangles UTF-8** (and adds BOM). Use the Edit
+   tool, or `[System.IO.File]::ReadAllText/WriteAllText` with UTF8 no-BOM.
 
-## Engine Model (what the numbers mean)
+## Engine model (v6 match model, condensed)
 
-- **xP engine v6 = match model** (`computeFixtureXP`, rebuilt in v6.0 from a walk-forward backtest). Pipeline per fixture: `VG.teamRates()` (attack/defence indices from this season's results 65% + Understat npxG 35% + `penPerMatch`, shrunk with `teamK`; league `mu` and measured home/away factors; cached on `VG._teamRatesCache`) → `VG.fixtureLambdas(teamId, oppId, isHome)` → `{gf, ga}` recalibrated toward market 1X2 (`marketWeight` 0.5, Understat entries with `isResult` are post-match and ignored) → `VG.minutesModel(p)` → `{pStart, mps, pSub, p60, pPlay, xMins, avail}` → channels. There is NO hardcoded home boost, form multiplier, ICT term or new-club multiplier any more; do not reintroduce them without a backtest showing they help.
-- **Channels**: goals/assists = shrunk per-90 × xMins/90 × team attack factor; CS and goals-conceded deduction from a negative binomial (`gaDispersion` r=11) on goals against × P(60) (NB beats Poisson for CS); saves = `VG._poissonFloorDiv(mean, 3)` × pStart; DEFCON = Poisson tail at the threshold (DEF 10, MID/FWD 12) with a dispersion mixture × pStart, returned as **expected points** in `defconProb` (count once); bonus/cards from shrunk per-90 rates. `minsProb` in the result is `pStart`; result also carries `pStart, p60, pPlay, concededXP`.
-- **`VG.MODEL`**: every tuning constant (start priors and K, team K, xG weight, market weight, bonus/saves/DEFCON priors, dispersions, feature flags `congestion`/`epAnchor`/`ceiling`). Tune by running `tools/sweep.sh` with overrides, never by guessing. Backtest baseline (GW1-8): Spearman 0.50 (ep_next 0.42), free-hit team 465 (avg manager 461), 4-GW horizon rho 0.58. Blending ep_next in lowers rho monotonically; tested and rejected.
-- **Minutes model**: P(start) = (starts + prior·`startK`)/(teamGames + `startK`), prior from role (`rolePrior`: started/featured/none/gk/gkNone/returning); last season's 38-match totals (`p._priorSeason`, set by `applyHistoryPriors`) count only as a prior; recency (last 5 GWs) blends in; then × availability (`chance_of_playing_next_round`) × congestion. `teamGames` comes from finished fixtures, falling back to `VG.gwData`. **Tests must set `VG.allFixtures`** or mid-season reads as pre-season (everyone ~23% starter).
-- **Early-season ep_next anchor**: GW1–3 `0.50·ep_next + 0.50·model`, GW4–5 `0.35/0.65` (established players; new signings keep their own 50/50 path). Backtest-justified (GW2-5 rho 0.551 vs 0.547).
-- **`VG._projGW`**: `computeMultiGWXP`, `computePlayerGWProjection` and `predictedLineups` pin it per fixture and restore it. It drives the ep anchor and congestion; direct `computeFixtureXP` calls with it unset run as GW1.
-- **Captain ceiling**: FWD ≥£8.5m 1.18x, MID ≥£8.5m 1.15x (calibration shows premiums under-projected without it).
-- **Congestion** (`VG.congestionMultiplier`): days since previous PL fixture (`VG.fixtureGapDays`); <4d → 0.82 heavy-rotator / 0.88 else; <5d → 0.88/0.93; else 1.0. Acts on P(start). `VG.HEAVY_ROTATORS` holds **short_name codes** — the function resolves numeric team ids through `VG.teams`.
-- **Transfers** (`optimizeTransfers`): Phase 0 forces unavailable players out using free transfers; Phase 1 value upgrades with remaining frees; Phase 2 hits up to `hitCap` (`maxTransfers` setting, else FT+2), each gated on breaking even within the horizon. Unavailable players missing from allXP enter the candidate list at 0 xP so dead slots win hit slots over fit players. ui.js passes the chosen `horizon` (was hardcoded 5).
-- **Backtest tooling** (`tools/`, cache gitignored): `node tools/backtest.js <from> <to>` replays the CURRENT engine on the `docs/data` commit just before each deadline (`backtest-worker.js` runs one GW in a fresh process; honours `VG_MODEL` env overrides) and scores rho, top-50, team KPI, calibration, 4-GW horizon; `node tools/calibrate.js` breaks error down by channel and P(start) bucket. Run it after any engine change.
-- **Squad ILP** (`optimizeDraftILP`): per player x (squad), s (starts), c (captain); objective = starters' xP + `captainWeight`·captain xP + `benchWeight`·bench xP, legal formation on s. The old plain 15-man sum sold Haaland on wildcards. Node backtests use the real solver when `highs` is installed (`HIGHS_MODULE` env or `npm i --no-save highs@1.8.0`).
-- **Top-manager signal** (`VG.elite`, `docs/data/elite.json`, `eliteWeight` 0.3): last GW's top-200 starting share, multiplier clamped 0.9-1.25. Backtest team KPI 465 → 516 (greedy). The worker only ever loads the PREVIOUS GW's file.
-- **Chip windows** (`VG._applyChipWindow`, `VG.CHIP_WINDOW_ENDS` [19, 38], `VG.chipWindowFromHistory`): chips expire per half. With no double gameweek before the window end, TC/BB go to their best week in view; WC/FH become urgent near the end; one chip per GW; played chips never re-advised. `evaluateChips(squad, gwPicks, fixtures, opts)` and `planSquad(..., chipOpts)` take `{chipsAvailable, windowEnd}`.
-- **`VG.planSquad`**: the single transfers + lineup + chips path for the web app's transfer mode and the Copilot.
-- **Price model**: fitted on 80 days of real moves; risk only if GW net ≥ 80k (40k likely) AND ≥ 5% (2%) of owners. The old ±10.5k/5.6k rule was right 3% of the time; this is ~2.5x better and still only a risk flag.
-- **Season planner** (`VG.buildSeasonPlanner`): DGW = team with ≥2 fixtures; **BGW = team ABSENT from that GW's fixture map** (not a zero-valued entry). Team universe is derived from the fixtures themselves.
-- **MC simulations** share one model: `VG._mcLambdas` → `VG._mcDrawTotal` → `VG._percentile`. Race scenarios reuse rival draws so deltas are change-attributable.
-- **Live GW**: points from authoritative `explain` blocks; bonus from live BPS with official tie-breaks (tied 1st → 3-3-1, tied 2nd → 3-2-2), DGW-safe; auto-subs keep formation legal. **Only auto-subbed bench players score** (`subResult.subs`) — never re-add points for bench players from the original bench array (double-count bug, fixed once).
-- **VC insurance**: `1.4 × (capBlank/0.10) × (1 − vcBlank) × min(vcXP/5, 1.5)` — the `(1 − vcBlank)` discount means risky VCs insure less.
-- **Rate My Team**: 6 components — xP 25% / rotation 20% / formation 15% / budget 20% / captaincy 15% / efficiency 5% (1 − CV of starter xP).
-- **Chip scores**: TC_THRESHOLD 80; the non-DGW TC exception (capGWXP ≥ 8.5 & FDR ≤ 2) sets 85/82 so it can actually recommend. `evaluateChips` returns an **object keyed by chip name** (`{recommend, bestGW, score, reason, tip}`) — the chip's identity is the KEY; never read `best.label`/`best.chip`.
-- **Entry endpoint** (`/entry/{id}/`): has NO `history` array (that's `/entry/{id}/history/`). Use `summary_event_points` / `summary_overall_rank`.
+`computeFixtureXP(pid, oppTeamId, isHome, fdr)` per fixture:
+`VG.teamRates()` (attack/defence from this season's results 65% + Understat xG 35%, shrunk
+by `teamK`; FPL-xG fallback when Understat missing/stale; optional ClubElo prior
+`eloWeight` 0.15) → `VG.fixtureLambdas` (blends toward market 1X2 and the bookmaker goals
+total `totals.point` at `marketWeight` 0.7) → `VG.minutesModel` (shrink start rate by
+`startK`, recency blend, availability `chance_of_playing_next_round`, congestion;
+`scout_risks[].gameweek` zeroes a whole GW) → channels:
+goals/assists (shrunk per-90 × xMins/90 × `attFactor` × `clubMult`, optional aFDR nudge
+`afdrWeight` 0.15), CS/goals-conceded (negative-binomial r=11 on `lam.ga`), saves
+(Poisson floor /3), DEFCON (Poisson tail at 10 DEF / 12 MID-FWD, dispersion mixture;
+when `p._dc` from `defcon.json`: `dcRecentWeight` 0.4 last-5 rate + opponent factor),
+bonus & cards (shrunk per-90).
+Then: early-season `ep_next` anchor (GW1-3 50%, GW4-5 35%); captain ceiling multiplier
+(FWD ≥£8.5 1.18×, MID 1.15×); eliteShare nudge (`eliteWeight`, clamp 0.9-1.25);
+position × price-band bias table (`biasBands`/`bias`); calibration curve `calib`
+(`_calibMult`, piecewise linear). All constants in `VG.MODEL`; tune via `tools/sweep.sh` /
+`tools/autotune.js`, never by guessing.
+`VG._projGW` is pinned per fixture in `computeMultiGWXP`, `computePlayerGWProjection`,
+`predictedLineups` — direct `computeFixtureXP` calls without it run as GW1.
+`allXP` entries carry lean `gwDetails` (`[{gw, xp}]`) for per-GW planners.
 
-## Self-improvement (weekly, `autotune.yml`, Tue/Fri)
+**Transfer paths**
+- `optimizeTransfers(currentSquad, players, bank, freeTransfers, startGW, nGWs, constraints)`:
+  Phase 0 forced (unavailable), Phase 1 free upgrades, Phase 2 hits (break-even, up to
+  `hitCap` = `maxTransfers` or FT+2). Default min gain `max(1.0, 0.35*nGWs)`. Exact budget
+  (tenths). Enforces max 3 per club with live counts (`teamRoomFor`). Honours constraints:
+  `maxPrice`, `minPrice`, `maxTransfers`, `maxEO`, `minEO`, `avoidTeams`, `avoidPositions`,
+  `banned`, `locked`, `weights`.
+- `computeTransferPlan(...)` greedy multi-week planner (Transfer Plan fallback). Uses banked
+  FT roll; marks `boughtInPlan`.
+- `VG.optimizePlanILP(picks, allXP, bank, ft, startGW, nGWs, constraints, chipOpts)`
+  (async): joint MILP over up to 6 GWs — squad per GW, transfers, FT rollover + hits,
+  cumulative budget (selling prices), 2/5/5/3, ≤3/club, legal XI + captain, WC/BB/TC
+  binaries. Pool = current 15 + top 12 by xP & top 4 by value per position. **Must be
+  solved with `{ mip_rel_gap: 0.01, time_limit: 20 }`** — the default exact search corrupts
+  the HiGHS WASM heap on these models (RuntimeError). Returns `null` when HiGHS missing.
+  Transfer Plan tab tries it first and falls back to `computeTransferPlan`.
+- `VG.validateTransferBatch(currentSquad, outs, ins, { bank })` pre-flight: out must be owned,
+  balanced, 15 players, 2/5/5/3, ≤3/club, affordable. Used by the Copilot before every POST.
+- `VG.planSquad(...)`: shared transfers + lineup + chips path (web transfer mode + Copilot).
+- `VG.optimizeDraftILP` (draft/WC/FH): per-player `x` squad, `s` start, `c` captain, `v`
+  vice; bench weight 0.1 (`benchWeightGK` 0.03), captain weight 1.0 (`viceWeight` 0.1).
 
-1. `tools/fetch-elite.js`: top 200 of the overall league (314): own/start/captain shares + strategy (chips, transfers, hits, bench, value) → `tools/data/elite-gw{g}.json`, latest → `docs/data/elite.json`.
-2. `tools/review.js [entry]`: a compounding "followed VibeGaffer" season for the tracked team (`vars.FPL_ENTRY`, default 2769173): starts from the manager's real squad, then every GW rebuilds the advice from the pre-deadline snapshot for the SIMULATED squad and carries its own squad, bank (deadline prices, no sell-on tax), free transfers and chips forward (FH reverts). Scored with auto-subs, captain/vice, TC/BB/WC/FH vs the manager, top 200 and average. Lessons: advice not executed (chip not played / advised transfers of real-squad players not made), non-playing starters, cards, captain vs top-200 captain, missed hauls, channel bias, price-call accuracy → `docs/data/review.json` (Copilot Review tab). The first version restarted from the real squad each week and could not tell ignored advice from bad advice.
-3. `tools/autotune.js`: coordinate descent over `GRID` on all finished GWs but the last two; publishes `docs/data/model-params.json` only if the fit improves ≥ 0.005 AND the last two GWs do not get worse. `VG.loadModelParams` applies only known scalar `VG.MODEL` keys.
+**Chips** (`evaluateChips` → `_applyChipWindow`): windows GW1-19 / GW20-38
+(`VG.CHIP_WINDOW_ENDS`); never re-advise a played chip; one chip per GW; trigger picks
+outside the window are dropped and re-placed. Thresholds TC 80, BB 80, WC 50, FH 35; the
+non-DGW TC exception (capGWXP ≥8.5 & FDR ≤2 → 85, ≥9.0 & FDR ≤3 → 82); `freeHitGain`
+measures a free 15 vs your best XI. 3+ dead slots → Wildcard first.
 
-**Data-source resilience**: `fetch-understat.yml` refuses to overwrite `understat.json` with an empty fetch (Understat went into maintenance 2 Nov 2026 and the empty file ran the engine without xG for GW10-11). `VG.teamRates` falls back to `VG._fplTeamXG` (team xG from FPL's own Opta `expected_goals` / keeper `expected_goals_conceded`) when Understat teams are missing. Backtest GW1-9: Understat 571, no Understat 562, FPL-xG fallback 568. Experiment hook: `VG_NO_UNDERSTAT=1`.
+**Calibration & learning** (`tools/autotune.js`): coordinate descent over `GRID`
+(startK, teamK, xgWeight, marketWeight, cameoPrior, bonusK, dcK, gaDispersion,
+eliteWeight, captainEliteWeight, benchWeight); fits `bias` (pos × price band, clamp
+[0.88,1.18]); fits `calib` (xp bins, clamp [0.85,1.22]); accepts only if fit improves and
+holdout (last 2 GWs) does not get worse. Publishes `docs/data/model-params.json`.
+
+## Self-improvement (weekly, `autotune.yml` Tue/Fri)
+
+1. `tools/fetch-elite.js`: top 200 of the overall league — own/start/cap shares, chips, transfers → `docs/data/elite.json` (+ `tools/data/elite-gw*.json`).
+2. `tools/review.js [entry]`: compounding "followed-advice" season (own squad/bank/FT/chips) scored vs manager, average, top 200; lessons → `docs/data/review.json` (shown in Strategy tab).
+3. `tools/autotune.js`: re-fit constants/bias/calib on finished GWs with holdout guard.
 
 ## FPL Copilot (Tampermonkey)
 
-- Runs on fantasy.premierleague.com in the user's own signed-in session. Reads `/api/me/` + `/api/my-team/{entry}/` (selling prices, bank, FTs, chips with windows). Writes mirror the site's own client: `POST /api/my-team/{entry}/ {chip, picks}` (XI, bench order, C/VC, `bboost`/`3xc`) and `POST /api/transfers/ {chip, entry, event, transfers:[{element_in, element_out, purchase_price, selling_price}]}` (transfers, `wildcard`/`freehit`), `X-CSRFToken` from the `csrftoken` cookie.
-- Autopilot: lineup/captain on by default; transfers (`autoTransfers`) and chips (`autoChips`) off until the user switches them on; act only within `autoWindowH` hours of the deadline (default 12, capped at 24: late team news), once per GW (`db.done`); WC/FH need a 15/6 xP gain; hits limited by `maxHits` (default 0, top managers hit 1-3% of weeks). Buttons always confirm.
-- `@require` HiGHS from jsDelivr (FPL sends no CSP); enrichment data via `GM_xmlhttpRequest` from the site; bootstrap/fixtures live from the FPL API.
-- Rebuild after ANY engine change: `npm run build:copilot` (a test fails if stale). `@version` = package.json version, so every release self-updates installs.
+- Source `copilot/copilot.js`; build embeds `docs/app.js` + `docs/data.js` unchanged; script
+  lives at `docs/copilot/fpl-copilot.user.js`; install/update URL
+  `https://vibegaffer.astraiva.app/copilot/fpl-copilot.user.js`; `@version` = package version.
+- Runs in the user's signed-in session. FPL API via `unsafeWindow.fetch` (`pageFetch`).
+  Reads `/api/me/` + `/api/my-team/{entry}/`; writes `POST /api/my-team/{entry}/`
+  `{chip, picks}` and `POST /api/transfers/` `{chip, entry, event, transfers:[...]}`.
+- Tabs: Week (Run weekly: last result → top 200 → prices → news → your players → plan →
+  one confirmation to apply), Plan, Squad, Review, Auto. Autopilot: lineup/captain always
+  on; `autoTransfers`/`autoChips` off by default; acts within last `autoWindowH` hours
+  (default 12, max 24), once per GW (`db.done`); WC/FH need 15/6 xP gain; hits limited by
+  `maxHits` (default 0).
+- A transfer save always re-saves the best XI/bench/captain for the new squad.
 
-## Shared Helper Reference
+## Shared helper reference
 
-| Helper | Returns |
-|--------|---------|
-| `VG.esc(v)` | HTML-escaped string |
-| `VG.isAvailable(p)` | false for injured/suspended/unavailable |
-| `VG.fixtureInfo(f, teamId)` | `{isHome, oppId, oppName, fdr}` (fdr 3 when no fixture) |
-| `VG.teamFixtures(fixtures, gw, teamId)` / `VG.fixturesForGW(fixtures, gw)` | fixture arrays |
-| `VG.teamFixtureRow(teamId, startGW, nGWs, fixtures)` | per-GW `{fdr, opp, isHome}` row (null on blanks) |
-| `VG.pickBestXI(squad, key)` | `{formation, starting, bench, byPos, startingXP}`; key `"totalXP"` or `"gwXP"` |
-| `VG.topCaptainCandidates(starting, key)` | top 2 non-GK by xP key |
-| `VG.playerName(p)` | `web_name || second_name || first_name` |
-| `VG.fdrColor(fdr)` | green ≤2 / gray 3 / red ≥4 — use everywhere FDR is coloured |
-| `VG.transferInfo(p)` | `{transferred, fromTeam, toTeam, fromCode, toCode, foreignLeague}` via `priorTeamCode` vs current `code` (stable franchise code, NOT the FPL team id) |
-| `VG.transferBadge(t)` | `NEW CLUB · OLD → NEW` chip (escaped) |
-| `VG.computeEffectiveOwnership(allXP)` | `{pool, forPlayer(p)}` (FFix/FPL Review) |
-| `VG.estimateRankImpact(ptDelta, opts)` | approx overall-rank move (FFHub idea) |
-| `VG.clampHorizon(nGWs, startGW)` / `VG.remainingGWs(gw)` | never project past season end |
+`VG.esc(v)` · `VG.isAvailable(p)` · `VG.fixtureInfo(f, teamId)` → `{isHome, oppId, oppName, fdr}` ·
+`VG.teamFixtures(fixtures, gw, teamId)` · `VG.fixturesForGW(fixtures, gw)` ·
+`VG.teamFixtureRow(teamId, startGW, nGWs, fixtures)` · `VG.pickBestXI(squad, key)` →
+`{formation, starting, bench, byPos, startingXP}` · `VG.topCaptainCandidates(starting, key)`
+(attackers first + top-200 captain share) · `VG.playerName(p)` · `VG.fdrColor(fdr)` ·
+`VG.teamColor(x)` · `VG.transferInfo(p)` · `VG.transferBadge(t)` ·
+`VG.computeEffectiveOwnership(allXP)` · `VG.estimateRankImpact(pt, opts)` ·
+`VG.clampHorizon(nGWs, startGW)` / `VG.remainingGWs(gw)` · `VG.teamIdOf(x)` ·
+`VG.validateTransferBatch(...)` · `VG.optimizePlanILP(...)` async ·
+`VG.freeHitGain(squad, allXP, fixtures, gw)`.
 
-## UI Tabs (10)
+## UI tabs (10)
 
-1. **Squad** — pitch, metrics, captaincy, Rate My Team, transfer grid
-2. **Briefing** — one pre-deadline screen: outlook, captain+VC, roll-vs-spend, chip hint, market/price-risk, injuries, bench concern
-3. **Live** — in-progress GW: live points, bonus, auto-subs, price velocity (5-min refresh, timer cleared on every run)
-4. **Compare** — radar, xP stacked bar, scatter (form vs FDR, tooltips), stat table
-5. **Prices** — risers/fallers
-6. **Fixtures** — team ratings, ticker, swing analysis, predicted lineups, CS/xGC outlook, season planner
-7. **Differentials** — low-ownership picks + 4-zone matrix (Gold/Anchor/Wait/Trap)
-8. **Transfer Plan** — week-by-week schedule (hits only if cumulative gain > 4)
-9. **League** — mini-league compare, ownership, race Monte Carlo, What-If scenarios
-10. **Strategy** — tips, injury watch, team news feed, watchlist
+Squad · Briefing · Live · Compare · Prices · Fixtures · Differentials · Transfer Plan ·
+League · Strategy. Sidebar "Advanced: transfer limits" sends `maxTransfers`, `maxBuyPrice`,
+`minEO`, `avoidTeams`, `playerPrefs` (e.g. `Haaland x1.2, Saka lock, Palmer ban`).
+`VG.run` tries `loadSquad` first; 404 pre-deadline → draft mode; other errors retry (3).
 
-**GW1 + team ID**: `VG.run` tries `loadSquad` first; a 404 (picks don't exist pre-deadline) falls back to draft mode. Other errors rethrow to the retry logic (3 attempts, budget reset on success).
+## Data fetchers & third-party sources (do NOT remove)
 
-## Third-Party Public Data Policy (intentional — do NOT remove)
+FPL API (`bootstrap-static`, `fixtures`, `event/{gw}/live`, `entry/{id}` (no `history`),
+`entry/{id}/history`, picks, `leagues-classic/{id}/standings`, `element-summary/{id}`) ·
+The-Odds-API (optional `ODDS_API_KEY`) · Understat (EPL + 4 foreign leagues; headers needed;
+if empty keep last good file, exit 0 with `::warning::`; `_staleDays` >14 days → team/
+forecast ignored, FPL-xG fallback) · FBref · vaastav history CSVs · **FPL-Core-Insights**
+(`data/{season}/playerstats.csv` → `defcon.json`) · **aFDR** from per-GW live points →
+`afdr.json` · **ClubElo** (`api.clubelo.com` → `elo.json`; optional, absent = no prior).
+Borrowing policy: ideas free, re-implement from public data; cite inspiration; no paywalled
+scraping. Relay: `VG.SHARED_RELAY` = `https://vibegaffer-relay.sharma-tushant.workers.dev`
+(auto, no consent); private override in localStorage `vg_proxyURL`; free public relays need
+one-session consent. FPL team ids change per season; stable key is franchise `code`.
 
-Every third-party integration is a **deliberate product decision**, not tech debt. Allowed sources (all public, read-only):
+## Testing & release
 
-- **FPL API** (`fantasy.premierleague.com`) — primary. Includes `element-summary/{id}/` (per-player GW history; feeds `fetch-recent-form.yml`).
-- **The-Odds-API** — optional bookmaker odds, gated by the `ODDS_API_KEY` repo secret.
-- **Understat** (`understat.com/getLeagueData/{league}/{season}`) — free xG/xA/xGChain/xGBuildup, per-match team data, and `forecast` w/d/l for every fixture (free no-key odds replacement). EPL + La Liga/Bundesliga/Serie A/Ligue 1 (foreign priors). Headers required: `Referer: https://understat.com/league/{league}`, real `User-Agent`, `X-Requested-With: XMLHttpRequest`.
-- **FBref** — free Opta-level xG data (read/aggregate only).
-- **vaastav/Fantasy-Premier-League** GitHub raw CSVs — weekly history priors (captures `team_code`).
-- **LiveFPL / FPL Review / fpl.team** — read-only reference for ideas/thresholds; private data never consumed.
+- `npm test` (438 checks) · `npm run check` (node --check) · `npm run build:copilot`.
+- Release: bump `package.json`; bump 4 cache-busters (`app.js?v=`, `data.js?v=`, `ui.js?v=`,
+  `style.css?v=`) + header badge in `docs/index.html`; update Handover below; `node -c`;
+  `npm test`; rebuild copilot; commit `v{major}.{minor}: desc`; `git pull --rebase origin main`;
+  tag `v{major}.{minor}.0`; push main + tag.
 
-**Rule:** do NOT remove, deprecate, or gate these integrations without an explicit user request. If a source breaks, port the functionality to a similar free source — never just delete the feature.
+## Known issues / gotchas
 
-### Borrowing Policy (steal ideas + code — intentional)
+1. Greedy fallback misses the global optimum when HiGHS fails to load.
+2. Tests installing synthetic team strengths must restore by value (undefined → NaN cascade).
+3. Pre-season live API returns `elements: []` until the first deadline.
+4. `bootstrap-lite.json`/`odds.json` 404 pre-season is expected noise.
+5. HiGHS WASM: multi-period plan model needs `mip_rel_gap` (see Engine model).
+6. Cache-busters + badge must match `package.json` (CI checks); Git may add CRLF on Windows.
+7. After `git pull --rebase`, local data files may lag the remote bot commits (data refreshes
+   every few hours); stale `docs/data` can produce stale prices/fixtures in local tests —
+   `git pull --rebase origin main` before diagnosing.
 
-This project is **permitted and encouraged** to copy ideas and patterns from top FPL tools and open-source projects.
+## Handover (volatile — current state only)
 
-- **Ideas are free**: thresholds, UI patterns, stat concepts may be re-implemented from LiveFPL, FFHub, FFix, fpl.review, FPL Scout, FPL Review, FPL Vault, FPL Pulse, allaboutfpl, etc. Cite inspiration in comments (`// Borrowed pattern from …`).
-- **Permissive-licensed OSS** (MIT/Apache/BSD/GPL) may be ported in with attribution.
-- **Free public APIs** are welcome via a GitHub Actions fetcher (mirror `fetch-understat.yml`). Prefer no-key sources; gate key sources behind optional repo secrets.
-- **Public FPL league data is usable** (remember `VG.esc` — Golden Rule 2).
-- **NOT allowed**: scraping behind login walls, bypassing ToS/rate limits, copying paywalled content verbatim (e.g. FFScout member projections) — re-implement the idea from public data instead.
-- **Do not revert this policy** or "clean up" borrowed features.
-
-## Known Issues / Gotchas
-
-1. **Greedy fallback** can miss the global optimum when HiGHS fails to load.
-2. **Pre-season data**: team strengths equalized (fallback ~1015), form 0.0 — fallback estimates used. Tests that install synthetic strengths must restore them **by value** (undefined → NaN → every later projection NaN).
-3. **CORS**: the FPL API sends no `Access-Control-Allow-Origin`, so entry/picks must go through a relay. The app uses a **shared app-wide Cloudflare Worker** (`VG.SHARED_RELAY`, `https://vibegaffer-relay.sharma-tushant.workers.dev`) automatically with no consent; the author's private worker (`vg_proxyURL`)/free relays are fallbacks. Free public relays (`allorigins.win`/`corsproxy.io`/etc.) still require one-session `confirm()` consent before team/league-ID requests.
-4. **Pre-season live API**: `/event/{gw}/live/` returns `elements: []` until the first deadline — the Live tab shows a notice, not an error.
-5. **`bootstrap-lite.json` / `odds.json` 404s pre-season are expected** console noise.
-6. **FPL team ids change across seasons**; the stable cross-season key is the franchise `code` (`team_code`).
-7. **Version sync**: package.json + all four `docs/index.html` cache-busters (`app.js?v=`, `data.js?v=`, `ui.js?v=`, `style.css?v=`) + the header badge must match. CI checks the cache-busters.
-
-## FPL API
-
-Base: `https://fantasy.premierleague.com/api`
-
-- `bootstrap-static/` → players, teams, gameweeks
-- `fixtures/` → all fixtures with FDR
-- `event/{gw}/live/` → live points (`explain` blocks; transfer counts are top-level `transfers_in_event`/`transfers_out_event`)
-- `entry/{team_id}/` → team info (`summary_event_points`, `summary_overall_rank`; no `history` array here)
-- `entry/{team_id}/event/{gw}/picks/` → squad (404 pre-deadline)
-- `leagues-classic/{id}/standings/` → mini-league entries
-- `element-summary/{player_id}/` → per-player GW history (`[]` until the player features)
-
-## Testing & Release
-
-- Run: `npm test` (see Handover for current count). CI: `node --check` on all JS + `npm test`.
-- Release checklist: bump `package.json` → bump all four cache-busters + badge in `docs/index.html` → update Handover below → `node -c` all JS → `npm test` → commit `v{major}.{minor}: {description}` → tag `v{major}.{minor}.0` → `git pull --rebase origin main` (the data bot commits frequently) → push.
-
-## Setup Requirements
-
-- **Odds API** (optional): `ODDS_API_KEY` repo secret from https://the-odds-api.com (free tier 500 req/month). Without it the app runs on Understat forecasts.
-
----
-
-## Handover Status
-
-<!-- Volatile section — update every release; everything above should stay stable. -->
-
-- **Current version**: v6.9.0 (Backlog delivery — every item in UPSTREAM_REVIEW.md's top list. **(1) Calibration curve**: `tools/autotune.js` `fitCalib` bins backtest rows by projected xp, fits mean(actual)/mean(projected) per bin shrunk toward 1, and publishes `params.calib` (clamped 0.85-1.22) only if the holdout score doesn't worsen; `VG._calibMult` interpolates and `computeFixtureXP` applies it last. Backtest cache showed the 1.5-3.5 xP band under-projected ~12-17% while the 5+ band was over-projected. **(2) CBIT DEFCON feed**: `fetch-defcon.yml` builds `docs/data/defcon.json` from FPL-Core-Insights per-GW playerstats (deltas → last-5 per-90 defensive contribution); `VG.loadDefcon` attaches `p._dc`; the DEFCON block blends `dcRecentWeight` 0.4 of the last-5 rate and an opponent-difficulty factor sqrt(lam.ga/gaAvg) clamped 0.85-1.2. **(3) aFDR**: `fetch-afdr.yml` builds `docs/data/afdr.json` (points allowed by opponent, per position, from per-GW live points); `computeFixtureXP` nudges `attFactor` by `afdrWeight` 0.15 (clamped 0.85-1.18). **(4) ClubElo prior**: `fetch-elo.yml` writes `docs/data/elo.json`; `teamRates` blends att/def geometrically by `eloWeight` 0.15 (cache key includes elo). Unreachable from this network — will populate via Action. **(5) Per-player prefs**: constraints `banned`/`locked`/`weights`; sidebar "Player prefs" accepts `Name x1.2, Name lock, Name ban` (accent-insensitive); validTransfer/optimizeTransfers (incl. sort) honour them. **(6) Multi-period plan ILP**: `VG.optimizePlanILP` solves squad per GW, transfers, FT rollover with hits, cumulative budget (selling prices), 2/5/5/3, 3-per-club, legal XI + captain, and WC/BB/TC as binaries (with linearised AND vars); the Transfer Plan tab tries it first and falls back to `computeTransferPlan`. Needs `mip_rel_gap: 0.01, time_limit: 20` — the default exact search crashes the HiGHS WASM heap (RuntimeError function signature mismatch) on these models. Also allXP entries now carry lean `gwDetails` (the planner had been using season averages). Tests: 438 passed, 0 failed (9 new).) · v6.8.0 (Upstream review — full table in UPSTREAM_REVIEW.md. Analysed: AIrsenal, FPL-Core-Insights, solpaul/fpl-prediction, open-fpl-solver, spinalwiz/fpl-optimiser, bentindal/FPL-Auto, cras-py/fantasy-premier-league, fplscrapR, amirhosseintavakoli/English-Premier-League-Prediction and the fpl-analysis / fpl-api topics. Shipped: **(1)** AIrsenal `PlayerRisk` — `scout_risks[].gameweek` zeroes P(start)/P(sub) for that GW in `minutesModel` (loanee ineligible v parent club etc.); **(2)** open-fpl-solver-style ILP: vice-captain variable `v` (`v_i ≤ s_i`, `v_i + c_i ≤ 1`, `vcap: Σv = 1`) with `viceWeight` 0.1 and `benchWeightGK` 0.03 for a benched GK; **(3)** invariant tests (negBin PMF sums to 1; `teamRates().n` == finished fixtures per team). Backtest cache (GW1-10, Nov 11) shows the model is ~8% under-projected unconditionally (2.17 vs 2.36) but 4% over on the top-50 projected (4.45 vs 4.27) — a calibration-curve backlog item. Not adopted: AIrsenal's ≤50% chance → 0 rule (kept linear EV; existing test), Dixon-Coles/CMP (marginal), ClubElo (API unreachable at review), multi-period ILP (backlog #1), CBIT per-GW DEFCON (backlog #2). Tests: 425 passed, 0 failed (4 new).) · v6.7.4 (Found while applying the GW17 plan: `computePerGWPicks` built `gotCap` with its own inline "top 2 non-GK by gwXP" sort instead of the shared `VG.topCaptainCandidates` (Golden Rule 1) — so the vice-captain could be a defender (Gabriel in GW17) even after v6.5's ceiling captaincy fix. Now `gotCap: VG.topCaptainCandidates(starting, "gwXP")` → attackers only + top-200 captain share → vice Barry for GW17. Test pins it. Tests: 421 passed, 0 failed (1 new).) · v6.7.3 (User: the Copilot's GW17 advice "Rudoni -> Gomez" left the FPL budget at -£0.1m; "make sure the engine has the latest prices". Prices were fresh (live FPL bootstrap in the Copilot, bot data in the web app: Gomez £5.1, Rudoni sells £5.0) — the bug was a **`+0.1` affordability tolerance** in `optimizeTransfers` (`p.price <= cPrice + bank + 0.1`, `spent + cost > bank + 0.1`) and `computeTransferPlan` (`+0.5` / `+0.1`), plus the draft budget and `rollValue` using `+ 0.1`. Every price check is now exact tenths (`+ 1e-9` float epsilon), so £5.0 + £0.0 bank can no longer buy a £5.1 player. `VG.validateTransferBatch` takes `{ bank }` and the Copilot passes `team.bank` on both transfer paths, so an unaffordable batch is blocked with a readable message before FPL sees it. Fixed a knock-on: `freeHitGain`'s draft floor moved £84m → £86m (strict pricing made the greedy draft fail at £84m). Real-state check with the user's my-team (1 FT, £0.0m bank, TC/BB/WC played, FH left): engine now recommends **Manzambi → Gomez** (sell £6.2 + £0.0 = buy £5.1, £1.1m spare, validator PASS); XI 5-3-2 Raya; Gabriel, Vuskovic, Jacquet, Silva, Muharemović; Groß, Barnes, Gomez; Haaland (C), Barry; bench Trafford, Tavernier, Rudoni, Evanilson; voucher FH best GW19. Tests: 420 passed, 0 failed (2 new).) · v6.7.2 (Two fixes. **(1) Chip-window guard**: a trigger recommendation whose week fell outside the current chip window was kept as-is, so the GW16 Copilot advised "Triple Captain GW21" while the first-half Triple Captain expires at GW19. `_applyChipWindow` now drops out-of-window trigger picks and the window planner re-places the chip in view. **(2) Understat outage noise + stale-snapshot guard**: the user kept seeing `fetch-understat` fail with `raise SystemExit(1)` every week while Understat is down (since 2 Nov 2026); the guard still keeps the previous `understat.json` but now exits 0 with a `::warning::` annotation. Separately, the kept snapshot was from 31 Oct and the engine was still weighting its TEAM xG (7 weeks stale): `VG.loadUnderstat` now marks a snapshot older than 14 days as `_staleDays`, and `teamRates` / `_matchWinProbs` ignore stale team/forecast data so the fresh FPL-xG fallback takes over (season player priors stay usable). Tests: 418 passed, 0 failed (2 new).) · v6.7.1 (Fix found while checking the GW16 XI: `VG.FORMATIONS` was missing two FPL-legal shapes — **5-2-3 and 3-6-1** — so `pickBestXI` never considered them (the engine benched Barry 4.09 behind Barnes 3.86) and alternate-formations advice omitted them. All 9 legal shapes are now listed; regression tests pin the set and that `pickBestXI` picks 5-2-3 when the 3rd forward out-scores the 3rd midfielder. Tests: 413 passed, 0 failed (2 new).) · v6.7.0 (GW16 review + overhaul, user asked why recommendations have been poor and for the best self-adapting engine. Diagnosis from the bot's own review (GW2-15): **advice 865 vs field average 740 (+125) and top-200 958 (−93)**; autotune rho 0.503 vs FPL ep_next 0.445 — the model ranks players well; the largest gap was EXECUTION (user's real team 648, −217 vs advice; TC + FH still unplayed at GW16 with chips expiring at GW19). Three engine improvements shipped: **(1) Market goals-total line** — `_matchWinProbs` now returns the bookmaker `totals.point` and `fixtureLambdas` blends the fixture total toward it (weight `marketWeight`) before the 1X2 share solve; previously the 1X2 only redistributed OUR flat total (MCI vs HUL: market 3.5 goals vs model 2.75 → Haaland GW16 6.76 → 7.01). **(2) Honest Free Hit valuation** — new `VG.freeHitGain(squad, allXP, fixtures, gw)` builds the best free 15 for the squad's value (floored at £84m — the greedy draft can't go below that) and compares its best XI with the real squad's; `evaluateChips` adds `fhGain` per GW (fhScore = max(old, gain×6), threshold 35 → ~5.8 xP gain), `planSquad` passes `allXP` in opts, and the `_applyChipWindow` use-it-or-lose-it fallback picks by `fhScore + deadCount*3 + badFixCount` with the gain in the reason. GW16 outputs: TC Haaland (bestGW 16, 7.0 xP), FH best GW18. **(3) Transfer discipline** — default `minGain` in `optimizeTransfers` is now `max(1.0, 0.35 × nGWs)` (was flat 1.0), so a free transfer isn't burned on a ~1 xP move; `constraints.minXP` still overrides. Tests: 412 passed, 0 failed (4 new).) · v6.6.0 (Engine depth from the review's own TODO list. **(1) Residual-bias correction by position x price band.** `tools/autotune.js` now also fits the model's systematic error: it aggregates the backtest's per-player rows (regulars only, `proj > 0.5`, played) into position x price-band cells (`biasBands` £m 5.5/7.0/9.0 → 4 bands), shrinks each multiplier by sample size (`n/(n+60)`, floor 25), clamps to [0.88, 1.18] and publishes the table ONLY if the held-out GWs don't get worse. `computeFixtureXP` applies it after the ceiling/elite multipliers (note `now_cost` is tenths, the bands are £m — the first version compared 65 against 7 and silently did nothing). This targets the long-standing £6.5-8.5m under-projection (smoke: Groß +1.9 over 5 GWs, 92/502 players move >5% with a typical fit). **(2) Captaincy learns from the top 200.** `topCaptainCandidates` multiplies each attacker's xP by `1 + min(0.30, captainEliteWeight * eliteCapShare)`, so near-ties follow the managers actually winning (bounded so a small xP gap can't be overridden). New scalars `captainEliteWeight` (0.25) and `biasBands`/`bias` in `VG.MODEL`; `loadModelParams` merges the object-valued `bias` table with a numeric clamp pass. `tools/autotune.js` is now requirable (`require.main` guard) so `fitBias` is unit-tested. Tests: 408 passed, 0 failed (3 new).) · v6.5.0 (User: "the engine is really bad… is there a self-learning engine?" — yes, and the evidence was already there: review.json GW2-13 shows the advised squad scoring **765 vs average 637 vs top-200 817** with the user's real team at 520, and autotune rho 0.504 vs FPL ep_next 0.438, so the gap is execution + two real engine/UX defects. **(1) Captaincy was mean-based, not ceiling-based.** `topCaptainCandidates` returned the top-2 non-GK by xP, so a defender topping a mean table (clean sheets + DEFCON) could be captained — the review caught captaining Vuskovic (DEF) for 1 point in GW12. It now picks MID/FWD first (the squad's real haul ceiling) and only falls back to other outfielders when no attacker is projected. **(2) Transfers never saved the XI.** The Copilot's transfer action made the transfers and left the lineup stale; a new `transfersAndLineup` path (used by the button) re-saves the best XI, bench order and captain for the post-transfer squad, and the weekly run now reports a lineup failure inline instead of hiding the transfers that succeeded. **(3) The learning loop is now visible and can move further**: Strategy tab "Self-Learning Engine" card shows the last re-fit (date, params, rho vs ep_next, team pts vs average manager), the followed-advice season totals vs manager/average/top-200, and the top-200 template signal (new `VG.loadReview`); the autotune grid extends `marketWeight` to 0.85 and `eliteWeight` to 0.45 because 0.7 was the grid edge it had saturated. Tests: 405 passed, 0 failed (3 new).) · v6.4.0 (User reported: *"giving me players to transfer out that I don't even have"* and FPL rejecting a batch with `transfer_team_limit_reached` — more than 3 players from one club. Three fixes. **(1) Max 3 per club is now enforced in every transfer path.** `optimizeTransfers` kept the single best upgrade per slot and applied it with no club check, so buying a 4th player from one club made FPL reject the WHOLE batch. New shared `VG.teamIdOf` + live per-club counts (`teamRoom`/`teamRoomFor` — selling a club-mate frees a slot) in Phases 0/1/2, and the upgrade search now filters by the out/in-aware check so a blocked best upgrade falls back to the next legal one instead of dropping the slot. `computeTransferPlan` (web planner) enforces the same. **(2) Copilot pre-flight `VG.validateTransferBatch`** — before any `POST transfers/`, verify every OUT is actually in the squad, the result is 15 players with 2/5/5/3 positions and ≤3 per club; failures throw a readable message ("Transfers blocked: … Refresh the panel") instead of an opaque 400. Applied to `makeTransfers` and `playChipSquad`. **(3) Transfer Plan clarity** — a later-GW sale of a player the plan itself bought earlier is flagged `boughtInPlan` and rendered "(bought in plan)", which is what looked like selling unowned players. Also fixed two stale tests from the v6 rebuild (they asserted the removed `dataConfidence` phase; now they pin the `ep_next` anchor directly, and the keeper test uses a controlled 3-saves/90 GK instead of the leakiest live side). Tests: 401 passed, 0 failed (10 new).) · v6.3.0 (GW11 deadline day. (1) Copilot ran read-only for the signed-in user: the sandbox `fetch` did not carry the FPL session; API calls now go through `unsafeWindow.fetch` (`pageFetch`), and a failed sign-in check is shown instead of silently falling back to read-only. NOT YET VERIFIED on the live site. (2) Weekly report now lists the starting XI, formation and bench order for the squad the plan ends with (after transfers or the chip squad). (3) Chip order: with 3+ players unlikely to play this week, `_applyChipWindow` puts the Wildcard first and moves TC/BB/FH off that week (the plan had TC GW11 and WC GW13 with five dead slots). Followed-VibeGaffer season GW2-10: 603 -> 633. User's GW11 advice: Wildcard now, TC Haaland GW15, BB GW16. Tests: 393 passed.) · - **Current version**: v6.2.0 (User reported bad recent weeks. Findings: (1) the user's real team made 0 transfers and played no chips in GW10 while the advice was a Wildcard, so the old squad (Saka injured, O'Riley/Wilson/Nyoni/Senesi non-starters) produced the scores; (2) the engine itself is sound: fresh-team picks GW1-10 630 vs avg 563, beating the average 8 of 10 GWs, and level with copying last week's top-200 template (587 vs 578 GW2-10); (3) Understat has been down since 2 Nov and the bot wrote an empty file, so GW10-11 ran without xG (cost ~1 pt/GW). Shipped: compounding "followed VibeGaffer" review (GW2-10: following 603 vs user 400 vs avg 513 vs top 200 708; GW10, out of sample for v6.1: 66 vs 44 vs 55) with execution lessons; FPL-xG team fallback; Understat workflow guard + last good file restored; stale v5.16 GK CS cap test replaced with a < 0.70 sanity bound. The autotune ran 10 Nov and kept all constants (no change beat the guard). Tests: 390 passed.) · - **Current version**: v6.1.0 (Self-improving engine + FPL Copilot. GW9 review: the user's squad scored 34, the user had used no chips while the #1 manager had played all four, and all four of the user's chips expire at GW19. Top-200 study (GW1-9): they play chips early (BB GW1 68%, TC GW3 45%, WC GW4 56%), almost never take hits (1-3%), template core with Haaland 100% owned and captained. Shipped: chip-window planner; ILP objective XI + captain + 0.1 bench (old objective sold Haaland on wildcards); top-200 starting signal (team KPI 465 → 516 greedy, 527 with the ILP vs avg manager 461); GK start prior 0.70 → 0.95; price model refit (3% → ~8% precision); `VG.planSquad` shared path; weekly review + autotune + elite workflow; FPL Copilot userscript with full autopilot (lineup, transfers, chips). First review GW2-8: engine advice for the user's real squad 371-410 vs user 317 vs avg 411 vs top 200 557. NOT YET VERIFIED: a real write to FPL (all payloads verified against the site's code and a recorder only). Tests: 384 passed.) · - **Current version**: v6.0.0 (Engine rebuilt as a match model. Trigger: the user's GW9 advisor squad scored 26 (rank 5.5M) and the user sat below the average manager every week GW1-8 (362 vs 461). Built `tools/` walk-forward backtest first: old engine rho 0.26 vs FPL ep_next 0.44, free-hit team 394. Channel calibration showed minutes were the main error (rotation players and prior-season ghosts read as starters; O'Riley/Wilson projected 5.2/4.5 xP, played 0/6 mins). v6: team goals model + market recalibration + explicit minutes model + per-channel scoring (see Engine Model). Result GW1-8: rho 0.50 (ep 0.42), free-hit team 465 (avg 461), horizon rho 0.58. Remaining soft spot: £6.5-8.5m under-projected (proj 3.01 vs actual 3.43). Transfer fixes found replaying GW9 for the user's squad: hit phase was dead code (shared the free cap), dead players missing from allXP could not take hit slots, optimizer ignored the chosen horizon, WC trigger ignored players unlikely to play (`deadCount`, xMins < 30). UI: forced moves no longer show a bogus "pts/GW avg", rank-impact text uses the real horizon and nets off hits. Tests: 363 passed, 0 failed.) · v5.17.9 (Full review pass, two real bugs found by running transfer mode against a live mid-season squad (entry 1, GW9). 1) **Injured players leaked xP**: `computeFixtureXP` applied the fitness flag (`availability` from `chance_of_playing_next_round`) only through `minsProb`, which reaches appearance/DEFCON/cards; goals, assists, CS, bonus and saves ignored it, so Szoboszlai (hamstring, 0%, unknown return) projected 2.25 xP for GW9. Those five components now multiply by `availability`; fully fit players (availability 1, 466 of 496 in the pool) are unchanged, so v5.16 calibration holds. GW9 now 0.1 (floor). 2) **Transfer-mode squad rendered as 14**: with 2 injured players and 1 FT, Phase 0 forces out the first, and the retained second was dropped by `allXP.filter(...)` in `buildFromSquad` (allXP excludes injured). New shared `VG.playerXPEntry(pid, startGW, nGWs, fixtures)` (also used by `computeAllXP`, no duplication) rebuilds those entries so the squad is always 15 and injury-aware features (Rate My Team, WC trigger) stop undercounting. `optimizeTransfers` now returns `stillUnavailable` and the warning says so plainly. Also swapped an inline availability check for `VG.isAvailable` (Golden Rule 1). Sweep found no duplicate VG defs, no in-place allXP sorts, no FDR-ternary leaks, no bare `el(` in top-level ui.js functions, all CI workflows green. Tests: 348 passed, 0 failed (8 new).) · v5.17.8 (Fix: the Transfer Planner sold the same starter twice inside one GW — the option list is ranked across ALL weak slots, and after an option applied, nothing re-checked that `opt.out` was still in the squad, so a weak GK could be "sold" 5 times in one GW with 4 phantom hits and 5 premium GKs in-fitted (the observed live plan `Roefs→Trafford/Tzolakis/Martinez/Verbruggen/Pickford`). The opts loop now skips any option whose out-player has already left the squad this GW. Regression: "no starter is sold twice inside one planned GW". Tests: 340 passed, 0 failed.) · v5.17.7 (Fix: the Transfer Planner charged hits for every non-first transfer — `freeLeft` was hardcoded to 1/GW and ignored FPL's roll rule, so banked FTs were wasted and hits were over-recommended. `computeTransferPlan` now takes `freeNow` (the same Free-transfers limit the optimizer honours) to seed a rolling bank: unspent FTs carry forward (+1 per GW, capped 5), and only transfers beyond the bank get the >4 cumGain hit gate. The plan tab reads the FT limit input and the per-GW label shows the real hit cost (`-8 hits`), not a hardcoded `-4 hit`. Tests: 3 banked-FT regression checks (seed 2 relaxes hits/never raises them, no hit while free slots remain unused, seed 5 caps frees at 5/GW). Tests: 339 passed, 0 failed.) · v5.17.6 (Fix: the engine over-projected in-form players — Groß (£5.9m MID) showed ~10-11 xP/GW and was recommended captain + Triple Captain every single week, above Haaland. Root cause: `VG.computePlayerGWProjection` never pinned `VG._projGW`, so every per-GW projection feeding captaincy / chips / per-GW picks / lineups / briefing silently ran as **GW1** — `dataConfidence` crushed to 0.30 AND the 50/50 `ep_next` level anchor applied (Groß's FPL `ep_next` is 15.5) — while the horizon table (`computeMultiGWXP`, which DOES pin the gate) showed ~5.7. The two paths now pin identically and agree exactly (Groß GW6 10.3→5.0, GW7 11.1→6.8, GW8 10.1→4.6). Result: TC correctly declines ("No DGW trigger") and Groß leads only GW5, with Haaland/Saka leading GW6-10. `computePlayerGWProjection` and `predictedLineups` now save/pin/restore `VG._projGW`. Also fixed a real NaN: negative `form` values (Cash -0.5, Reinildo -1.0) hit `Math.pow(negative, 0.7)` = NaN — clamped to `Math.max(form, 0)`. Tests: relaxed the stale `>500 active` threshold (487 mid-season) and made the forced-transfers check data-robust (the squad now carries 3 injuries vs a 2-FT cap); these 4 were already red on `origin/main` from the refreshed bot data. Tests: 336 passed, 0 failed.) · v5.17.5 (Fix: chip cards could claim a "Double Gameweek" that didn't exist. The TC tip was hardcoded to "Double Gameweek captain, high ceiling play" and the FH tip to "Blank Gameweek", both shown whenever the chip was recommended - even when the trigger was the non-DGW single-fixture exception. Tips and the reason string now reflect the real fixture count: reason marks `(DGW!)` vs `(single fixture)`, and the "Double Gameweek" wording only appears when a genuine double exists. Tests: 336 passed, 0 failed.) · v5.17.4 (Fix: the Chip Opportunity Timeline highlighted no GW — every week showed the same captain line, so a chip recommendation like Triple Captain looked like it applied everywhere (including non-target GWs). The timeline now collects the `bestGW` of every currently-recommended chip and highlights ONLY that week with a green glow + `PLAY` tag, visually anchoring the recommendation to its specific GW — e.g. TC "Best: GW6" (Saka vs LEE, FDR 2), not GW3-Chelsea. Tests: two data-dependent checks were made deterministic with synthetic players (a one-game DEF hauler id 999991 and an established FWD id 999992) instead of live-data searches that could find no fixture — 332 passed, 0 failed.) · v5.17.3 (Fix: the FPL picks API returns only element/position/multiplier — NO `now_cost`/`selling_price`/`web_name`. The transfer optimizer reads `sp.selling_price`/`sp.now_cost` to compute affordability, so with raw picks `cPrice` collapsed to 0 and the forced-replacement filter `p.price <= 0 + bank + 0.1` could never find a real replacement — forced transfers silently vanished (the user's "no transfers shown" bug, masked by a diag that pre-enriched picks). `buildFromSquad` now enriches each pick with `web_name`/`now_cost`/`selling_price` from `VG.players[element]` before calling `optimizeTransfers`. Regression: "forced transfers survive element-only picks after price enrichment". v5.17.2 added the 404-picks fallback to the last published squad via `buildFromSquad` + `fallbackGW`/`planningForGW` fields + a blue notice banner. v5.17.1 fixed forced transfers for players absent from allXP by building a bootstrap stub — `computeAllXP` excludes status !== "a"/"d", so injured/left-league players were invisible to the optimizer; Phase 0 now forces their replacement with an "OUT → IN" warning.)
-- **v5.16.0 shipped** — the "GW1 45-pointer" post-mortem. The user's draft scored 45 vs 131 (rank 5.8M). Root cause: the 2026-27 season reset left every player with 0–1 games, and the engine had NO small-sample protection — a one-game hauler (De Cuyper: 1 goal, 1 assist, 1 CS in 77 mins) extrapolated to 1.72 xG/90, hit the 0.85 goal-prob cap every fixture and projected 47 xP (#1) while Haaland (0.74 xG, 0 goals) ranked 118th at 3.2 xP. The draft then captained Dasilva (rank 237). Fixes:
-  1. **Bayesian shrinkage everywhere** (see Engine Model above) — per-90, per-game, DEFCON, start-rate all regress toward positional priors by sample size.
-  2. **Positional goal/assist caps** replace the global 0.85.
-  3. **CS weighted-average** (not additive) + 0.55 cap — GKs were earning 2.8 xP/fixture from clean sheets alone.
-  4. **rateConf vs confidenceMult split** — output rates get a gentle 0.80–1.00 confidence curve; minutes keep the strong 0.50–1.00 regression.
-  5. **Early-season ep_next level anchor** — GW1–3 50/50, GW4–5 35/65 (established players).
-  6. **Captain-ceiling bonus reinstated** (FWD ≥£8.5m 1.15x, MID ≥£8.5m 1.18x) — documented but lost in a refactor.
-  7. **Sub-cameo priors** — featured-but-never-started = bench option (0.30 prior), unknown = 0.12; a scoring sub cameo can't read as a 45%-starter, and a 1-minute DEFCON cameo can't earn "certain" 2-pointers.
-  - **Validated**: GW1 backtest vs real results — correlation 0.413, projected top-10 all legitimately ownable (Haaland/Raya/Bruno/Saka/Palmer/Gabriel), top-50 projected ∩ top-50 actual = 17 (GW1 haulers are inherently unpredictable). Draft now: Haaland (C), Palmer, Bruno, Gabriel, Raya + value enablers — and its value picks included GW1 haulers De Cuyper (17) and Kayode (13).
-  - **Encoding gotcha that bit us**: `Get-Content` + `Set-Content -Encoding UTF8` in PowerShell 5.1 double-encodes every non-ASCII char (read defaults to ANSI). Never rewrite app.js via PS pipes — use the Edit tool, or read with `-Encoding UTF8`.
-  - Tests: 300 → 307 (small-sample regression tests: hauler cap, 1/1 starter minutes, sub-cameo bench-level, DEFCON cameo, GK CS cap, ceiling bonus).
-- **Previous versions**: v5.15.0 full-codebase correctness review (DEFCON double-count, congestion id-lookup, BGW detection, chip hint, live double-count, allXP mutation, rank endpoint; AGENTS.md restructured stable-first for prompt caching) · v5.14.0 pre-GW1 robustness (congestion, three-phase confidence, deadline countdown, VC discount, efficiency score, position home boost) · v5.13.0 transfer + foreign-signing awareness · v5.12.0 Briefing tab, lineups, CS outlook, scatter · v5.11.0 transport/UI module split · v5.10.0 Elo layer · v5.9.0 domain/design/copy pass · v5.8.0 recency windows, watchlist, What-If, Rate My Team · v5.7.0 race simulator · v5.6.0 profiles, rank, news, chip calendar · v5.5.0 EO, MC distribution, planner, set pieces · v5.4.0 Understat enrichment · v5.3.0 live GW + smart captaincy.
-- **Next model TODO**: read `docs/data/review.json` lessons each week; GK clean sheets still under-projected (CS ratio 0.86); £6.5-8.5m under-projected; captaincy (top 200 beat us in GW2/GW3 on captain); price model needs finer snapshots to see FPL's hidden counter; consider making the review compound the advice's own squad.
+- **Current version**: v6.9.1 (438 tests). Docs cleanup: README condensed (~5 KB) with the
+  Copilot path/install URL at the top; AGENTS.md condensed to this lean file (old
+  UPSTREAM_REVIEW.md, worker/README.md and dev-harness.js removed); sidebar now has an
+  **Install FPL Copilot (Tampermonkey)** link to `copilot/fpl-copilot.user.js`. Recent
+  shipped highlights since v6.0:
+  - **v6.9.0**: calibration curve (`fitCalib` → `MODEL.calib`), CBIT DEFCON feed
+    (`defcon.json` + `dcRecentWeight` 0.4 + opponent factor), aFDR nudge (`afdr.json`,
+    `afdrWeight` 0.15), ClubElo prior (`elo.json`, `eloWeight` 0.15), per-player prefs
+    (`banned`/`locked`/`weights`, sidebar `playerPrefs`), multi-period plan ILP
+    (`VG.optimizePlanILP`, Transfer Plan tab first choice), `gwDetails` on allXP.
+  - **v6.8.0**: `scout_risks[].gameweek` zeroes minutes; ILP vice-captain + benchGK weight.
+  - **v6.7.x**: exact budget (no +0.1 tolerance; `validateTransferBatch` bank check);
+    chip-window guard (no out-of-window trigger picks); stale Understat ignored;
+    formations 5-2-3 & 3-6-1; market goals-line blend; `freeHitGain`; horizon-scaled
+    transfer bar; captaincy attackers-first + top-200 share.
+  - **v6.5–6.6**: ceiling captaincy, transfer re-saves XI, self-learning card, weekly
+    autotune bias table (pos × price band), captainEliteWeight, autotune grid widened.
+- **Backlog**: extend plan ILP to Copilot `computePlan` + Free Hit inside it; CBIT split
+  DEF vs MID; tune `afdrWeight`/`dcRecentWeight`/`eloWeight` in the autotune GRID once
+  feeds have history; per-player prefs in Copilot; GK clean-sheet calibration (CS ratio
+  ~0.86) and £6.5-8.5m band.
+- **Data notes**: `defcon.json` (366 players, GW ≤17) and `afdr.json` (20 teams, 16 GWs)
+  committed; `elo.json` is fetched by the Action when `api.clubelo.com` is reachable.
