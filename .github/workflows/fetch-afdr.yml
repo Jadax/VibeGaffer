@@ -1,0 +1,136 @@
+name: Fetch Alternative FDR by Position (aFDR)
+
+on:
+  schedule:
+    # Daily, after the fetch-data refresh so it sees the latest completed GW.
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-afdr.yml'
+
+concurrency:
+  group: fetch-afdr
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # aFDR (fplscrapR idea): how many FPL points each team concedes to
+      # opponents of each position, averaged over finished gameweeks. Built
+      # from the public per-GW live endpoint; zero extra data dependencies.
+      - name: Download live points for every finished GW
+        run: |
+          mkdir -p /tmp/live
+          GWS=$(python3 - <<'PY'
+          import json
+          b = json.load(open('docs/data/bootstrap.json'))
+          print(' '.join(str(e['id']) for e in b.get('events', []) if e.get('finished')))
+          PY
+          )
+          echo "finished GWs: $GWS"
+          for G in $GWS; do
+            curl -sfL --max-time 30 --retry 2 \
+              -H "User-Agent: Mozilla/5.0 (compatible; VibeGaffer/1.0)" \
+              -o "/tmp/live/$G.json" \
+              "https://fantasy.premierleague.com/api/event/$G/live/" || echo "miss $G"
+          done
+          ls /tmp/live | wc -l
+
+      - name: Build docs/data/afdr.json
+        run: |
+          python3 - <<'PY'
+          import json, os, glob, datetime
+
+          b = json.load(open('docs/data/bootstrap.json'))
+          fixtures = json.load(open('docs/data/fixtures.json'))
+          team_of = {e['id']: e['team'] for e in b['elements']}
+          pos_of = {e['id']: e['element_type'] for e in b['elements']}
+          team_ids = [t['id'] for t in b['teams']]
+
+          allowed = {t: {p: 0.0 for p in (1, 2, 3, 4)} for t in team_ids}
+          matches = {t: 0 for t in team_ids}
+          gws_used = 0
+
+          for path in glob.glob('/tmp/live/*.json'):
+              gw = int(os.path.basename(path)[:-5])
+              try:
+                  live = json.load(open(path))
+              except Exception:
+                  continue
+              pts = {}
+              for e in live.get('elements', []):
+                  pts[int(e['id'])] = float((e.get('stats') or {}).get('total_points') or 0)
+              used_gw = False
+              for f in fixtures:
+                  if f.get('event') != gw or not f.get('finished'):
+                      continue
+                  if f.get('team_h_score') is None or f.get('team_a_score') is None:
+                      continue
+                  h, a = f['team_h'], f['team_a']
+                  if h not in allowed or a not in allowed:
+                      continue
+                  for el_id, p in pts.items():
+                      t = team_of.get(el_id)
+                      pos = pos_of.get(el_id)
+                      if pos not in (1, 2, 3, 4) or t is None:
+                          continue
+                      if t == h:
+                          allowed[a][pos] += p
+                      elif t == a:
+                          allowed[h][pos] += p
+                  matches[h] += 1
+                  matches[a] += 1
+                  used_gw = True
+              if used_gw:
+                  gws_used += 1
+
+          teams_out = {}
+          for t in team_ids:
+              n = matches[t]
+              if n <= 0:
+                  continue
+              teams_out[str(t)] = {str(p): round(allowed[t][p] / n, 2) for p in (1, 2, 3, 4)}
+              teams_out[str(t)]['n'] = n
+
+          if len(teams_out) < 18:
+              print(f'::warning::only {len(teams_out)} teams parsed; keeping previous afdr.json')
+              raise SystemExit(0)
+
+          league_avg = {}
+          for p in (1, 2, 3, 4):
+              vals = [teams_out[t][str(p)] for t in teams_out]
+              league_avg[str(p)] = round(sum(vals) / len(vals), 2)
+
+          payload = {
+              'source': 'fantasy.premierleague.com/api/event/{gw}/live (points allowed by position)',
+              'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              'gws': gws_used,
+              'leagueAvg': league_avg,
+              'teams': teams_out,
+          }
+          with open('docs/data/afdr.json', 'w', encoding='utf-8') as f:
+              json.dump(payload, f, separators=(',', ':'))
+          print(f'Wrote aFDR for {len(teams_out)} teams over {gws_used} GWs; league avg {league_avg}')
+          PY
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/afdr.json
+          git diff --staged --quiet && exit 0
+          git commit -m "data: refresh alternative FDR by position [skip ci]"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+          done
+          echo "Could not push after 3 attempts"
+          exit 1

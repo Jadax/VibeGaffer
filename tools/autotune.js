@@ -60,6 +60,29 @@ function fitBias(rows) {
   return bias;
 }
 
+// Calibration curve: bin the backtest's per-player rows by projected xp and
+// fit mean(actual)/mean(projected) per bin, shrunk toward 1 by sample size.
+// Returns [[xpMidpoint, multiplier], ...]. The backtest shows the 1.5-3.5 xP
+// band under-projected while the 5+ band is over-projected.
+const CALIB_EDGES = [0, 1.5, 2.5, 3.5, 5, 7, 12];
+function fitCalib(rows) {
+  const pts = [];
+  for (let i = 0; i < CALIB_EDGES.length - 1; i++) {
+    const lo = CALIB_EDGES[i], hi = CALIB_EDGES[i + 1];
+    let p = 0, a = 0, n = 0;
+    (rows || []).forEach(r => {
+      if (!r || r.proj == null || r.act == null || r.proj < 0.5) return;
+      if (r.proj < lo || r.proj >= hi) return;
+      p += r.proj; a += r.act; n += 1;
+    });
+    if (n < 20 || p <= 0) continue;
+    const raw = a / p;
+    const shrunk = 1 + (raw - 1) * (n / (n + 80));
+    pts.push([+((lo + hi) / 2).toFixed(1), +Math.max(0.85, Math.min(1.22, shrunk)).toFixed(3)]);
+  }
+  return pts;
+}
+
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 
 function run(params, from, to) {
@@ -116,6 +139,18 @@ const main = async () => {
   const changed = Object.keys(bias).some(pos => bias[pos].some((m, i) => Math.abs(m - 1) >= 0.01));
   console.log(`bias fit ${JSON.stringify(bias)}; validation ${valPlain.toFixed(4)} -> ${valWithBias.toFixed(4)}: ${acceptBias && changed ? "ACCEPT" : "keep none"}`);
 
+  // Level calibration curve from the same fit rows, validated on holdout.
+  const calib = fitCalib(fitRows);
+  let calParams = finalParams;
+  if (calib.length >= 2) {
+    const valBase = valScore(finalParams);
+    const valCal = valScore({ ...finalParams, calib });
+    const acceptCal = valCal >= valBase - 0.0005;
+    console.log(`calib ${JSON.stringify(calib)}; validation ${valBase.toFixed(4)} -> ${valCal.toFixed(4)}: ${acceptCal ? "ACCEPT" : "keep none"}`);
+    if (acceptCal && calib.some(([, m]) => Math.abs(m - 1) >= 0.01)) calParams = { ...finalParams, calib };
+  }
+  finalParams.calib = calParams.calib || undefined;
+
   const fullRun = run(finalParams, all[0], last);
   const record = {
     updated: new Date().toISOString().slice(0, 10),
@@ -134,5 +169,5 @@ if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });
 }
 
-// Testable pieces: the residual-bias fitter is pure given backtest rows.
-module.exports = { fitBias };
+// Testable pieces: the residual-bias / calibration fitters are pure given backtest rows.
+module.exports = { fitBias, fitCalib };

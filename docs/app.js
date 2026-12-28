@@ -619,7 +619,36 @@ VG.MODEL = {
   // tools/autotune.js on finished GWs (the model historically under-projects
   // the £6.5-8.5m band). Multipliers, clamped to [0.85, 1.2]; 1 = no change.
   biasBands: [5.5, 7.0, 9.0],  // £m thresholds -> 4 bands: <5.5, 5.5-7, 7-9, 9+
-  bias: { 1: [1, 1, 1, 1], 2: [1, 1, 1, 1], 3: [1, 1, 1, 1], 4: [1, 1, 1, 1] }
+  bias: { 1: [1, 1, 1, 1], 2: [1, 1, 1, 1], 3: [1, 1, 1, 1], 4: [1, 1, 1, 1] },
+  // Level calibration curve fitted weekly by tools/autotune.js from finished
+  // GWs: [[xpMidpoint, multiplier], ...] piecewise-linear. The backtest showed
+  // the 1.5-3.5 xP band under-projected ~12-17% and the 5+ band over-projected
+  // (4.45 projected vs 4.27 actual on the top 50) — a compression curve, not
+  // a flat scale. Empty = no correction.
+  calib: null,
+  // Optional opponent strength from ClubElo (docs/data/elo.json): weight given
+  // to its implied attack/defence index as a prior in teamRates.
+  eloWeight: 0.15,
+  // Optional per-position opponent strength (docs/data/afdr.json): how much a
+  // team's points-allowed-to-position table shifts attacking output.
+  afdrWeight: 0.15,
+  // Recency weight for the per-GW defensive-contribution feed (defcon.json).
+  dcRecentWeight: 0.4
+};
+
+// Piecewise-linear calibration multiplier for a projected xp (see MODEL.calib).
+VG._calibMult = (xp) => {
+  const c = VG.MODEL && VG.MODEL.calib;
+  if (!Array.isArray(c) || !c.length) return 1;
+  if (xp <= c[0][0]) return c[0][1];
+  for (let i = 1; i < c.length; i++) {
+    if (xp <= c[i][0]) {
+      const x0 = c[i - 1][0], m0 = c[i - 1][1], x1 = c[i][0], m1 = c[i][1];
+      const t = (xp - x0) / Math.max(1e-6, x1 - x0);
+      return m0 + (m1 - m0) * t;
+    }
+  }
+  return c[c.length - 1][1];
 };
 
 // Team attack/defence indices (1.0 = league average) from finished results
@@ -650,7 +679,8 @@ VG.teamRates = () => {
   const us = VG.understat;
   const nTeams = Object.keys(VG.teams || {}).length;
   const c = VG._teamRatesCache;
-  if (c && c.fx === fx && c.us === us && c.nTeams === nTeams) return c.val;
+  const eloKey = (VG.elo && VG.elo.updated) || "";
+  if (c && c.fx === fx && c.us === us && c.nTeams === nTeams && c.eloKey === eloKey) return c.val;
 
   const M = VG.MODEL;
   const fin = fx.filter(f => f && f.finished && f.team_h_score != null && f.team_a_score != null);
@@ -680,6 +710,14 @@ VG.teamRates = () => {
   const muXG = usList.length ? usList.reduce((s, t) => s + t.npxg90, 0) / usList.length + M.penPerMatch : mu;
 
   const teams = {};
+  // ClubElo prior (optional, docs/data/elo.json): geometric blend on the
+  // attack/defence indices. An Elo gap of ±100 ≈ ±7% attack / ∓7% defence.
+  const eloData = (VG.elo && VG.elo.teams) || null;
+  let eloMean = 0;
+  if (eloData) {
+    const vals = Object.values(eloData).map(x => +(x.elo || 0)).filter(v => v > 0);
+    if (vals.length >= 10) eloMean = vals.reduce((s, v) => s + v, 0) / vals.length;
+  }
   Object.values(VG.teams || {}).forEach(t => {
     const r = rec[t.id] || { gf: 0, ga: 0, n: 0 };
     const u = usTeams[t.id];
@@ -702,10 +740,17 @@ VG.teamRates = () => {
       def: Math.min(1.8, Math.max(0.5, shrink(def))),
       n: r.n
     };
+    if (eloMean && eloData[t.id] && M.eloWeight > 0) {
+      const d = (+eloData[t.id].elo || eloMean) - eloMean;
+      const eAtt = Math.max(0.6, Math.min(1.6, 1 + d * 0.0007));
+      const eDef = Math.max(0.6, Math.min(1.6, 1 - d * 0.0007));
+      teams[t.id].att = Math.min(1.8, Math.max(0.5, teams[t.id].att * Math.pow(eAtt, M.eloWeight)));
+      teams[t.id].def = Math.min(1.8, Math.max(0.5, teams[t.id].def * Math.pow(eDef, M.eloWeight)));
+    }
   });
 
   const val = { mu, home, away, teams, fixtures: {} };
-  VG._teamRatesCache = { fx, us, nTeams, val };
+  VG._teamRatesCache = { fx, us, nTeams, eloKey, val };
   return val;
 };
 
@@ -936,8 +981,17 @@ VG.computeFixtureXP = (pid, oppTeamId, isHome, fdr) => {
   }
 
   // One opponent adjustment for attacking output: this fixture's expected
-  // goals relative to the team's neutral average.
-  const attFactor = lam.gf / Math.max(lam.gfAvg, 0.05);
+  // goals relative to the team's neutral average. Optional aFDR nudge: the
+  // opponent's points-allowed-to-this-position (docs/data/afdr.json).
+  let attFactor = lam.gf / Math.max(lam.gfAvg, 0.05);
+  if (VG.afdr && VG.afdr.teams && VG.afdr.teams[oppTeamId] && VG.MODEL.afdrWeight > 0) {
+    const allowed = VG.afdr.teams[oppTeamId][pos];
+    const avg = VG.afdr.leagueAvg && VG.afdr.leagueAvg[pos];
+    if (allowed > 0 && avg > 0) {
+      const m = 1 + VG.MODEL.afdrWeight * (allowed / avg - 1);
+      attFactor *= Math.max(0.85, Math.min(1.18, m));
+    }
+  }
   const GOAL_CAP = { 1: 0.15, 2: 0.35, 3: 0.60, 4: 0.75 };
   const ASSIST_CAP = { 1: 0.10, 2: 0.35, 3: 0.65, 4: 0.55 };
   const expGoals = Math.min(g90 * minsFrac * attFactor * clubMult, GOAL_CAP[pos] || 0.60);
@@ -958,11 +1012,22 @@ VG.computeFixtureXP = (pid, oppTeamId, isHome, fdr) => {
   }
 
   // DEFCON: per-90 count over the minutes of a start, Poisson tail at FPL's
-  // threshold (DEF 10, MID/FWD 12), conditional on starting.
+  // threshold (DEF 10, MID/FWD 12), conditional on starting. When the per-GW
+  // CBIT/recoveries feed is loaded (docs/data/defcon.json) blend in the last
+  // 5-GW per-90 rate and scale by fixture difficulty (more defensive actions
+  // when expected to concede more) — the season average alone misses form.
   let pDefcon = 0;
   const dcThr = M.dcThreshold[pos];
-  if (dcThr && defConPer90 > 0) {
-    const dc90 = (defConPer90 * nineties + M.dcPrior[pos] * M.dcK) / (nineties + M.dcK);
+  const dcInfo = p._dc || null;
+  const hasDcData = dcInfo && isFinite(dcInfo.dc90);
+  if (dcThr && (defConPer90 > 0 || hasDcData)) {
+    const recentW = dcInfo && dcInfo.n5 >= 3 && isFinite(dcInfo.dc90_5) ? (M.dcRecentWeight || 0) : 0;
+    const base90 = defConPer90 > 0 ? defConPer90 : (dcInfo ? dcInfo.dc90 : 0);
+    const dcRaw = recentW > 0 ? recentW * dcInfo.dc90_5 + (1 - recentW) * base90 : base90;
+    const oppAdj = hasDcData
+      ? Math.max(0.85, Math.min(1.2, Math.sqrt(lam.ga / Math.max(lam.gaAvg, 0.05))))
+      : 1;
+    const dc90 = ((dcRaw * nineties + M.dcPrior[pos] * M.dcK) / (nineties + M.dcK)) * oppAdj;
     // Defensive actions vary more between matches than Poisson allows (game
     // state, opponent style), so average the tail over a spread of means.
     const lamDc = dc90 * mm.mps / 90, d = M.dcDispersion;
@@ -1031,9 +1096,12 @@ VG.computeFixtureXP = (pid, oppTeamId, isHome, fdr) => {
     biasMult = Math.max(0.85, Math.min(1.2, biasRow[band] || 1));
   }
   const totalXPFinal = Math.max(totalXP * ceilingMult * eliteMult * biasMult, 0.1);
+  // Calibration curve (weekly autotune fit on finished GWs), applied last so it
+  // matches the projected values the curve was fitted on.
+  const xpOut = M.calib && M.calib.length ? Math.max(totalXPFinal * VG._calibMult(totalXPFinal), 0.1) : totalXPFinal;
 
   return {
-    xp: totalXPFinal,
+    xp: xpOut,
     xMins: +(mm.xMins.toFixed(1)),
     // minsProb is P(start) — what lineup, blank-risk and calibration read.
     minsProb: mm.pStart,
@@ -1642,7 +1710,10 @@ VG.computeMultiGWXP = (pid, startGW, nGWs, fixtures) => {
       fromTeam: (gwDetails.find(d => d.transferred) || {}).fromTeam || null,
       toTeam: (gwDetails.find(d => d.transferred) || {}).toTeam || null,
       foreignLeague: (gwDetails.find(d => d.foreignLeague) || {}).foreignLeague || "",
-      recency: recency ? { rounds: recency.rounds, xgi90: +recency.xgi90.toFixed(2), pts90: +recency.pts90.toFixed(2) } : null
+      recency: recency ? { rounds: recency.rounds, xgi90: +recency.xgi90.toFixed(2), pts90: +recency.pts90.toFixed(2) } : null,
+      // Per-GW projections (lean) so the transfer planner and the plan ILP can
+      // weigh fixtures GW-by-GW instead of falling back to totalXP/nGWs.
+      gwDetails: gwDetails.map(d => ({ gw: d.gw, xp: d.xp }))
     }
   };
 };
@@ -2458,6 +2529,10 @@ VG.validTransfer = (p, c) => {
   if (c.avoidPositions && c.avoidPositions.length && c.avoidPositions.includes(p.positionId)) return false;
   if (c.minEO != null && (p.eo || 0) < c.minEO) return false;
   if (c.maxEO != null && (p.eo || 0) > c.maxEO) return false;
+  // Per-player manual prefs (spinalwiz-style player weights): never buy a
+  // banned player; a weight of 0 is equivalent to banned.
+  if (c.banned && c.banned.length && (c.banned.includes(p.id) || c.banned.includes(p.name))) return false;
+  if (c.weights && c.weights[p.id] != null && Number(c.weights[p.id]) <= 0) return false;
   return true;
 };
 
@@ -2465,6 +2540,18 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
   startGW = startGW || 1;
   nGWs = nGWs || 5;
   constraints = constraints || {};
+
+  // Per-player overrides (spinalwiz-style): `locked` players are never sold
+  // for value (forced unavailable moves still happen); `weights` multiply a
+  // player's xP in the comparison — >1 keeps/prefers, <1 makes selling likelier.
+  const lockedSet = new Set(constraints.locked || []);
+  const weightOf = (p) => {
+    if (!constraints.weights || !p) return 1;
+    const raw = constraints.weights[p.id] != null ? constraints.weights[p.id]
+      : (p.name != null && constraints.weights[p.name] != null ? constraints.weights[p.name] : 1);
+    const n = Number(raw);
+    return isFinite(n) && n > 0 ? n : 1;
+  };
 
   const currentIds = new Set(currentSquad.map(p => p.element));
   // A free transfer is an asset: spending it on a ~1 xP gain over the whole
@@ -2510,6 +2597,8 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       cXP = { id: pid, positionId: VG.players[pid].element_type, totalXP: 0 };
     }
     if (!cXP) return;
+    if (lockedSet.has(pid)) return; // locked: never sold for a value upgrade
+    const cXPAdj = cXP.totalXP * weightOf(cXP);
     const pos = cXP.positionId;
     const upgrades = players.filter(p =>
       p.id !== pid && !currentIds.has(p.id) && VG.isAvailable(p) &&
@@ -2517,12 +2606,12 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
       p.price <= cPrice + bank + 1e-9 &&
-      p.totalXP > cXP.totalXP + minGain
-    ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
+      p.totalXP * weightOf(p) > cXPAdj + minGain
+    ).sort((a, b) => (b.totalXP * weightOf(b) - b.price) - (a.totalXP * weightOf(a) - a.price));
 
     if (upgrades.length > 0) {
         const best = upgrades[0];
-        const gain = best.totalXP - cXP.totalXP;
+        const gain = +(best.totalXP * weightOf(best) - cXPAdj).toFixed(2);
         const cost = +(best.price - cPrice).toFixed(1);
 
         // Break-even analysis: linear approximation using per-GW average gain
@@ -2589,11 +2678,11 @@ VG.optimizeTransfers = (currentSquad, players, bank, freeTransfers, startGW, nGW
       teamRoomFor(pid, p.id) &&
       p.positionId === pos &&
       p.price <= cPrice + bank + 1e-9
-    ).sort((a, b) => (b.totalXP - b.price) - (a.totalXP - a.price));
+    ).sort((a, b) => (b.totalXP * weightOf(b) - b.price) - (a.totalXP * weightOf(a) - a.price));
     if (replacements.length > 0) {
       const best = replacements[0];
       const cost = +(best.price - cPrice).toFixed(1);
-      const gain = +(best.totalXP - cXP.totalXP).toFixed(1);
+      const gain = +(best.totalXP * weightOf(best) - cXP.totalXP).toFixed(1);
       outPlayers.push({ id: pid, name: sp.web_name || "?", position: VG.POSITIONS[pos], price: cPrice, totalXP: cXP.totalXP });
       inPlayers.push({ id: best.id, name: best.name, position: best.position, price: best.price, totalXP: best.totalXP });
       spent += cost;
@@ -3461,6 +3550,318 @@ VG.computeTransferPlan = (squad, allXP, fixtures, startGW, nGWs, bank, freeNow) 
       netGainFromHits: netGain,
       freeTransfersUsed,
       avgSquadXP: +(totalSquadXP / nGWs).toFixed(2)
+    }
+  };
+};
+
+// ── Multi-period plan ILP (open-fpl-solver / AIrsenal style) ───────────
+// One MILP over the horizon instead of the greedy weekly loop: squad each GW,
+// transfers in/out, FT rollover with hits, budget (selling prices), 2/5/5/3
+// composition, max 3 per club, a legal XI each GW, and — when chip options are
+// supplied — Wildcard / Bench Boost / Triple Captain as binaries. Returns null
+// when HiGHS is unavailable so callers fall back to computeTransferPlan.
+VG.optimizePlanILP = async (picks, allXP, bank, freeTransfers, startGW, nGWs, constraints, chipOpts) => {
+  constraints = constraints || {};
+  const highs = await VG._loadHighs();
+  if (!highs || !Array.isArray(allXP) || !allXP.length) return null;
+
+  const T = Math.min(Math.max(1, parseInt(nGWs, 10) || 1), 6);
+  const budget = Math.round((Number(bank) || 0) * 10) / 10;
+  const ft0 = Math.max(0, Math.min(5, Math.round(Number(freeTransfers) || 0)));
+  const allMap = new Map(allXP.map(p => [p.id, p]));
+  const weightOf = (id) => {
+    if (!constraints.weights) return 1;
+    const w = Number(constraints.weights[id]);
+    return isFinite(w) && w > 0 ? w : 1;
+  };
+  const xpArr = (p) => {
+    const w = weightOf(p.id);
+    const details = p.gwDetails || [];
+    const out = [];
+    for (let t = 0; t < T; t++) {
+      const d = details.find(x => x.gw === startGW + t);
+      const v = d ? (d.xp || 0) : ((p.totalXP || 0) / Math.max(1, nGWs || 1));
+      out.push(Math.max(0, v * w));
+    }
+    return out;
+  };
+
+  // Pool: the current 15 + top-12 by xP and top-4 by value per position.
+  const posTarget = VG.POS_TARGET || { 1: 2, 2: 5, 3: 5, 4: 3 };
+  const pool = [];
+  const seen = new Set();
+  (picks || []).forEach(sp => {
+    const id = sp.element != null ? sp.element : sp.id;
+    if (seen.has(id)) return;
+    const cached = allMap.get(id);
+    const boot = VG.players[id] || {};
+    const pos = cached ? cached.positionId : boot.element_type;
+    const teamId = cached ? cached.teamId : boot.team;
+    if (!pos || !teamId) return;
+    const raw = sp.selling_price != null ? sp.selling_price : (sp.now_cost != null ? sp.now_cost : Math.round(((cached ? cached.price : 0) || 0) * 10));
+    pool.push({
+      id, name: cached ? cached.name : (VG.playerName(boot) || ("#" + id)),
+      pos, teamId,
+      price: cached ? cached.price : (boot.now_cost || 0) / 10,
+      sell: Math.max(0, raw / 10), owned: true,
+      xp: cached ? xpArr(cached) : new Array(T).fill(0)
+    });
+    seen.add(id);
+  });
+  Object.keys(posTarget).map(Number).forEach(pos => {
+    const cands = allXP.filter(p => p.positionId === pos && VG.isAvailable(p) && !seen.has(p.id) && VG.validTransfer(p, constraints));
+    const byXp = [...cands].sort((a, b) => (b.totalXP || 0) - (a.totalXP || 0)).slice(0, 12);
+    const byVal = [...cands].sort((a, b) => ((b.totalXP || 0) / Math.max(b.price, 4)) - ((a.totalXP || 0) / Math.max(a.price, 4))).slice(0, 4);
+    byXp.concat(byVal).forEach(p => {
+      if (seen.has(p.id)) return;
+      seen.add(p.id);
+      pool.push({ id: p.id, name: p.name, pos: p.positionId, teamId: p.teamId, price: p.price, sell: p.price, owned: false, xp: xpArr(p) });
+    });
+  });
+  const N = pool.length;
+  if (N < 15) return null;
+
+  const chipList = chipOpts && Array.isArray(chipOpts.chipsAvailable) ? chipOpts.chipsAvailable : null;
+  const hasTC = !!chipList && chipList.includes('triple_captain');
+  const hasBB = !!chipList && chipList.includes('bench_boost');
+  const hasWC = !!chipList && chipList.includes('wildcard');
+  const anyChips = hasTC || hasBB || hasWC;
+
+  const nameOf = (pfx, i, t) => pfx + (i * T + t);
+  const hitsVar = t => 'h' + t;
+  const ftVar = t => 'f' + t;
+  const tcVar = t => 'tc' + t;
+  const bbVar = t => 'bb' + t;
+  const wcVar = t => 'wc' + t;
+
+  // Build linear expressions; wrap every 8 terms so no single LP line is huge
+  // (a very long line made the WASM parser fail with a cryptic runtime error).
+  const expr = (terms) => {
+    let s = '', n = 0;
+    terms.forEach(([c, name]) => {
+      const a = Math.abs(c);
+      if (a < 1e-9) return;
+      const part = a.toFixed(4) + ' ' + name;
+      const join = (n++ === 0) ? (c < 0 ? '-' : '') : (c < 0 ? ' - ' : ' + ');
+      s += (n > 1 && (n - 1) % 8 === 0 ? '\n  ' : '') + join + part;
+    });
+    return s || '0';
+  };
+  const rows = [];
+  const row = (name, terms, op, rhs) => rows.push(name + ': ' + expr(terms) + ' ' + op + ' ' + rhs);
+
+  // Objective: XI + captain (+ TC/BB extras) with bench discount; -4 per hit.
+  const B_W = VG.MODEL.benchWeight, B_GK = VG.MODEL.benchWeightGK != null ? VG.MODEL.benchWeightGK : B_W;
+  const C_W = VG.MODEL.captainWeight != null ? VG.MODEL.captainWeight : 1.0;
+  const objTerms = [];
+  for (let i = 0; i < N; i++) {
+    const P = pool[i];
+    const bw = P.pos === 1 ? B_GK : B_W;
+    for (let t = 0; t < T; t++) {
+      const xp = P.xp[t];
+      if (xp > 0) {
+        objTerms.push([xp * bw, nameOf('x', i, t)]);
+        objTerms.push([xp * (1 - bw), nameOf('s', i, t)]);
+        objTerms.push([xp * C_W, nameOf('c', i, t)]);
+        if (hasBB) objTerms.push([xp * (1 - bw), nameOf('bx', i, t)]);
+        if (hasTC) objTerms.push([xp, nameOf('ct', i, t)]);
+      }
+    }
+  }
+  for (let t = 0; t < T; t++) objTerms.push([-4, hitsVar(t)]);
+
+  // Per-player-flow constraints.
+  for (let i = 0; i < N; i++) {
+    const owned = pool[i].owned ? 1 : 0;
+    for (let t = 0; t < T; t++) {
+      const x = nameOf('x', i, t), s = nameOf('s', i, t), c = nameOf('c', i, t), ti = nameOf('ti', i, t), to = nameOf('to', i, t);
+      if (t === 0) {
+        row('fx' + i, [[1, x], [-1, ti], [1, to]], '=', owned);
+        if (!owned) row('to0' + i, [[1, to]], '<=', 0);
+      } else {
+        row('fx' + i + 't' + t, [[1, x], [-1, nameOf('x', i, t - 1)], [-1, ti], [1, to]], '=', 0);
+        row('tox' + i + 't' + t, [[1, to], [-1, nameOf('x', i, t - 1)]], '<=', 0);
+      }
+      row('tx' + i + 't' + t, [[1, ti], [1, to]], '<=', 1);
+      row('sx' + i + 't' + t, [[1, s], [-1, x]], '<=', 0);
+      row('cs' + i + 't' + t, [[1, c], [-1, s]], '<=', 0);
+      if (hasTC) {
+        const ct = nameOf('ct', i, t);
+        row('ct1' + i + 't' + t, [[1, ct], [-1, c]], '<=', 0);
+        row('ct2' + i + 't' + t, [[1, ct], [-1, tcVar(t)]], '<=', 0);
+        row('ct3' + i + 't' + t, [[1, ct], [-1, c], [-1, tcVar(t)]], '>=', -1);
+      }
+      if (hasBB) {
+        const bx = nameOf('bx', i, t);
+        row('bx1' + i + 't' + t, [[1, bx], [-1, x], [1, s]], '<=', 0);
+        row('bx2' + i + 't' + t, [[1, bx], [-1, bbVar(t)]], '<=', 0);
+        row('bx3' + i + 't' + t, [[1, bx], [-1, x], [1, s], [-1, bbVar(t)]], '>=', -1);
+      }
+    }
+  }
+
+  const positions = Object.keys(posTarget).map(Number);
+  const teamIds = [...new Set(pool.map(p => p.teamId))];
+  const formation = { 1: [1, 1], 2: [3, 5], 3: [2, 5], 4: [1, 3] };
+  for (let t = 0; t < T; t++) {
+    row('sq' + t, pool.map((_, i) => [1, nameOf('x', i, t)]), '=', 15);
+    positions.forEach(pos => {
+      const terms = pool.map((p, i) => p.pos === pos ? [1, nameOf('x', i, t)] : null).filter(Boolean);
+      if (terms.length) row('p' + pos + '_' + t, terms, '=', posTarget[pos]);
+    });
+    teamIds.forEach(tid => {
+      const terms = pool.map((p, i) => p.teamId === tid ? [1, nameOf('x', i, t)] : null).filter(Boolean);
+      if (terms.length > 3) row('tm' + tid + '_' + t, terms, '<=', 3);
+    });
+    row('xi' + t, pool.map((_, i) => [1, nameOf('s', i, t)]), '=', 11);
+    positions.forEach(pos => {
+      const terms = pool.map((p, i) => p.pos === pos ? [1, nameOf('s', i, t)] : null).filter(Boolean);
+      if (terms.length) {
+        row('smin' + pos + '_' + t, terms, '>=', formation[pos][0]);
+        row('smax' + pos + '_' + t, terms, '<=', formation[pos][1]);
+      }
+    });
+    row('cap' + t, pool.map((_, i) => [1, nameOf('c', i, t)]), '=', 1);
+
+    const tinTerms = pool.map((_, i) => [1, nameOf('ti', i, t)]);
+    const hitRow = tinTerms.concat([[-1, ftVar(t)], [-1, hitsVar(t)]]);
+    if (hasWC) hitRow.push([-15, wcVar(t)]);
+    row('hit' + t, hitRow, '<=', 0);
+    row('ftmax' + t, [[1, ftVar(t)]], '<=', 5);
+    if (t === 0) row('ft0c', [[1, ftVar(0)]], '=', ft0);
+    else {
+      const prevTin = pool.map((_, i) => [1, nameOf('ti', i, t - 1)]);
+      row('ftroll' + t, [[1, ftVar(t)], [-1, ftVar(t - 1)]].concat(prevTin, [[-1, hitsVar(t - 1)]]), '<=', 1);
+    }
+    if (anyChips) {
+      const ct = [];
+      if (hasTC) ct.push([1, tcVar(t)]);
+      if (hasBB) ct.push([1, bbVar(t)]);
+      if (hasWC) ct.push([1, wcVar(t)]);
+      if (ct.length > 1) row('onechip' + t, ct, '<=', 1);
+    }
+    // Cumulative cash: buys minus sales up to GW t must fit in bank.
+    const money = [];
+    for (let g = 0; g <= t; g++) {
+      pool.forEach((p, i) => {
+        money.push([p.price, nameOf('ti', i, g)]);
+        money.push([-p.sell, nameOf('to', i, g)]);
+      });
+    }
+    row('bud' + t, money, '<=', budget);
+  }
+  if (hasTC) row('tcSum', Array.from({ length: T }, (_, t) => [1, tcVar(t)]), '<=', 1);
+  if (hasBB) row('bbSum', Array.from({ length: T }, (_, t) => [1, bbVar(t)]), '<=', 1);
+  if (hasWC) row('wcSum', Array.from({ length: T }, (_, t) => [1, wcVar(t)]), '<=', 1);
+  const hitAllow = constraints.maxHits != null ? Math.max(0, constraints.maxHits) : 2;
+  row('hitSum', Array.from({ length: T }, (_, t) => [1, hitsVar(t)]), '<=', hitAllow);
+  if (constraints.maxTransfers != null) {
+    const terms = [];
+    for (let t = 0; t < T; t++) for (let i = 0; i < N; i++) terms.push([1, nameOf('ti', i, t)]);
+    row('trSum', terms, '<=', Math.max(0, constraints.maxTransfers));
+  }
+
+  const binaries = [];
+  for (let i = 0; i < N; i++) for (let t = 0; t < T; t++) {
+    binaries.push(nameOf('x', i, t), nameOf('s', i, t), nameOf('c', i, t), nameOf('ti', i, t), nameOf('to', i, t));
+    if (hasTC) binaries.push(nameOf('ct', i, t));
+    if (hasBB) binaries.push(nameOf('bx', i, t));
+  }
+  for (let t = 0; t < T; t++) {
+    if (hasTC) binaries.push(tcVar(t));
+    if (hasBB) binaries.push(bbVar(t));
+    if (hasWC) binaries.push(wcVar(t));
+  }
+
+  const lp = 'Maximize\n obj: ' + expr(objTerms) + '\nSubject To\n' + rows.join('\n') + '\nBinary\n' + binaries.join(' ') + '\nEnd\n';
+
+  // A small MIP gap + time limit: the default exact-optimality search can
+  // corrupt the WASM heap on larger plan models (RuntimeError "function
+  // signature mismatch"). 1% gap costs ~0.1 xP and solves reliably.
+  let sol = null;
+  try { sol = highs.solve(lp, { mip_rel_gap: 0.01, time_limit: 20 }); } catch (e) { console.warn('[VG] plan ILP failed:', e.message); return null; }
+  if (!sol || sol.Status !== 'Optimal') { console.warn('[VG] plan ILP status:', sol && sol.Status); return null; }
+  const val = n => { const c = sol.Columns[n]; return c ? c.Primal : 0; };
+
+  // Extract schedule.
+  const schedule = [];
+  let totalSquadXP = 0, totalTransfers = 0, hitCount = 0, totalGainFromHits = 0;
+  const scheduleSquads = [];
+  for (let t = 0; t < T; t++) {
+    const squadIdx = [];
+    for (let i = 0; i < N; i++) if (val(nameOf('x', i, t)) > 0.5) squadIdx.push(i);
+    scheduleSquads.push(squadIdx);
+    const tinIdx = [], toutIdx = [];
+    for (let i = 0; i < N; i++) {
+      if (val(nameOf('ti', i, t)) > 0.5) tinIdx.push(i);
+      if (val(nameOf('to', i, t)) > 0.5) toutIdx.push(i);
+    }
+    const hits = Math.max(0, Math.round(val(hitsVar(t))));
+    // Pair outs with ins by position; display free transfers first (highest gain).
+    const outsByPos = {};
+    toutIdx.forEach(i => { const pos = pool[i].pos; (outsByPos[pos] = outsByPos[pos] || []).push(i); });
+    const pairs = [];
+    tinIdx.forEach(i => {
+      const pos = pool[i].pos;
+      const j = outsByPos[pos] && outsByPos[pos].shift();
+      if (j == null) return;
+      let cum = 0;
+      for (let g = t; g < T; g++) cum += (pool[i].xp[g] || 0) - (pool[j].xp[g] || 0);
+      pairs.push({ i, j, cumGain: +cum.toFixed(2) });
+    });
+    pairs.sort((a, b) => b.cumGain - a.cumGain);
+    const freeCount = Math.max(0, pairs.length - hits);
+    const transfers = pairs.map((pr, idx) => ({
+      out: { id: pool[pr.j].id, name: pool[pr.j].name, position: VG.POSITIONS[pool[pr.j].pos], price: pool[pr.j].price },
+      in: { id: pool[pr.i].id, name: pool[pr.i].name, position: VG.POSITIONS[pool[pr.i].pos], price: pool[pr.i].price },
+      isHit: idx >= freeCount,
+      cumGain: pr.cumGain,
+      boughtInPlan: !pool[pr.j].owned
+    }));
+    const hitTransfers = transfers.filter(x => x.isHit);
+    totalGainFromHits += hitTransfers.reduce((s, x) => s + Math.max(0, x.cumGain), 0);
+    hitCount += hits;
+    totalTransfers += transfers.length;
+
+    // GW xP as selected by the model (XI + captain + any chip bonus).
+    let gx = 0;
+    const chipNow = [];
+    if (hasTC && val(tcVar(t)) > 0.5) chipNow.push('triple_captain');
+    if (hasBB && val(bbVar(t)) > 0.5) chipNow.push('bench_boost');
+    if (hasWC && val(wcVar(t)) > 0.5) chipNow.push('wildcard');
+    for (let i = 0; i < N; i++) {
+      const P = pool[i];
+      const isS = val(nameOf('s', i, t)) > 0.5;
+      const isX = val(nameOf('x', i, t)) > 0.5;
+      const isC = val(nameOf('c', i, t)) > 0.5;
+      if (isS) gx += P.xp[t];
+      if (isC) gx += P.xp[t];
+      if (chipNow.includes('triple_captain') && isC) gx += P.xp[t];
+      if (chipNow.includes('bench_boost') && isX && !isS) gx += P.xp[t];
+    }
+    totalSquadXP += gx;
+    schedule.push({
+      gw: startGW + t,
+      transfers,
+      hitCost: hits * 4,
+      squadXP: +gx.toFixed(2),
+      chip: chipNow[0] || null,
+      squad: squadIdx.map(i => pool[i].id)
+    });
+  }
+
+  return {
+    schedule,
+    horizon: T,
+    truncated: T < nGWs,
+    source: 'ilp',
+    summary: {
+      totalSquadXP: +totalSquadXP.toFixed(2),
+      totalTransfers,
+      totalHits: hitCount * 4,
+      netGainFromHits: +totalGainFromHits.toFixed(2),
+      freeTransfersUsed: Math.max(0, totalTransfers - hitCount),
+      avgSquadXP: +(totalSquadXP / T).toFixed(2)
     }
   };
 };

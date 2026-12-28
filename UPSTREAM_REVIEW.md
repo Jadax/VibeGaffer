@@ -28,6 +28,35 @@ and rejected / out of scope.
 | **amirhosseintavakoli/English-Premier-League-Prediction** | Match-outcome ML from football-data.co.uk rolling stats. | Our market odds (1X2 + goals total line) supersede this for outcomes |
 | Topics (`fpl-analysis`, `fpl-api`, `premier-league-games`) | vaastav dataset, fpl-ai, BluffBall (bookie odds), FPL-Defence-Rotations. | Already: vaastav priors, bookmaker odds, rotation/congestion model; the rest are dashboards or outdated |
 
+## Shipped in v6.9.0 (the backlog)
+1. **Calibration curve**: `tools/autotune.js` `fitCalib` bins backtest rows by projected
+   xp (edges 0/1.5/2.5/3.5/5/7/12), fits mean(actual)/mean(projected) shrunk toward 1
+   (n/(n+80)), clamps 0.85-1.22, publishes `params.calib` only if the holdout score does
+   not worsen. `VG._calibMult` interpolates it; `computeFixtureXP` applies it last.
+2. **Per-GW CBIT DEFCON feed**: `.github/workflows/fetch-defcon.yml` reads
+   FPL-Core-Insights `playerstats.csv` deltas between GWs and writes
+   `docs/data/defcon.json` (per-90 defensive contribution overall + last 5 GWs).
+   `VG.loadDefcon` attaches `p._dc`; the DEFCON channel blends `dcRecentWeight` 0.4 of
+   the last-5 rate and scales by opponent difficulty `sqrt(lam.ga/lam.gaAvg)` (0.85-1.2).
+3. **aFDR by position**: `.github/workflows/fetch-afdr.yml` aggregates per-GW live
+   points into `docs/data/afdr.json` (points each team allows to GK/DEF/MID/FWD).
+   `computeFixtureXP` nudges `attFactor` by `afdrWeight` 0.15 (clamped 0.85-1.18).
+4. **ClubElo prior**: `.github/workflows/fetch-elo.yml` writes `docs/data/elo.json`
+   from `api.clubelo.com`; `teamRates` blends the attack/defence index geometrically
+   toward Elo (`eloWeight` 0.15). The ClubElo host was unreachable from the dev network —
+   the Action populates it. Optional throughout (absent = previous behaviour).
+5. **Per-player transfer prefs** (spinalwiz-style): `constraints.banned`, `constraints.locked`
+   and `constraints.weights`; sidebar "Player prefs" accepts `Name x1.2, Name lock,
+   Name ban` (accent-insensitive name lookup). Honoured by `validTransfer`,
+   `optimizeTransfers` (including the best-upgrade sort) and the plan ILP.
+6. **Multi-period plan ILP**: `VG.optimizePlanILP` — one MILP over up to 6 GWs: squad
+   each GW, transfers in/out, FT rollover + hits, cumulative budget (selling prices),
+   2/5/5/3 composition, max 3 per club, legal XI + captain each GW, WC/BB/TC binaries.
+   The Transfer Plan tab tries it first and falls back to `computeTransferPlan`.
+   Solved with `mip_rel_gap: 0.01, time_limit: 20` (the default exact search crashes
+   the HiGHS WASM heap on these models). Also exposed lean `gwDetails` on allXP entries
+   — the planner had been falling back to season-average xp per GW.
+
 ## Shipped in v6.8.0
 1. **Scout-risk gameweeks**: `minutesModel` reads `scout_risks[].gameweek` and zeroes
    P(start)/P(sub) for that GW (e.g. loanee ineligible v parent club, GW27).
@@ -39,14 +68,13 @@ and rejected / out of scope.
    team's finished-fixture count.
 5. This document.
 
-## Backlog (ranked by expected gain)
-1. Multi-period ILP (transfers + chips jointly) using highs-js — replaces the greedy
-   `optimizeTransfers`/`computeTransferPlan` decision loop.
-2. Per-GW CBIT/recoveries feed (FPL-Core-Insights) for an opponent-adjusted DEFCON model;
-   the review repeatedly flags DEF/MID under-projection.
-3. External team Elo feed (ClubElo) as the shrinkage prior in `teamRates` (currently 1.0).
-4. aFDR per position from per-GW points-allowed.
-5. Per-player manual weight overrides in transfer constraints (spinalwiz style).
-6. Level calibration from the backtest: cached GW1-10 rows show ~8% unconditional
-   under-projection (2.17 vs 2.36) while the top-50 projected are 4% over (4.45 vs 4.27)
-   — a monotone calibration curve, not a flat scale, needs a channel-level fit.
+## Backlog (remaining)
+1. Extend the plan ILP beyond 6 GWs / into the Copilot `computePlan` (it runs the
+   greedy `planSquad` there today) and add Free Hit as a reversible one-week squad.
+2. Per-GW CBIT split into CBIT (for DEF) vs recoveries (for MID/FWD) per opponent —
+   currently one `dc90` from FPL's official `defensive_contribution`.
+3. Per-player weights in the Copilot prefs (the website sidebar has them now).
+4. Re-tune the new `afdrWeight` / `dcRecentWeight` / `eloWeight` constants through the
+   autotune GRID once the data has been live for a few weeks.
+5. Local tuning of the 5–7 xP band: the calibration curve handles levels, but the
+   per-channel share (captain vs non-captain) is still unmodelled.

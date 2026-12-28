@@ -1999,6 +1999,122 @@ check("goals conceded cost defenders points but not midfielders", (() => {
   }
   check("FPL Copilot calls the FPL API through the page's own fetch (signed-in session)", /const pageFetch = \(url, opts\) => PAGE\.fetch\(url, opts\)/.test(fs.readFileSync(path.join(root, "copilot", "copilot.js"), "utf8")) && /@grant\s+unsafeWindow/.test(fs.readFileSync(path.join(root, "copilot", "copilot.js"), "utf8")));
 
+  // v6.9.0 — upstream backlog ports
+  section("v6.9.0: calibration, CBIT/aFDR/Elo, player prefs, plan ILP");
+  {
+    const { fitCalib } = require("../tools/autotune.js");
+    const rows = [];
+    for (let i = 0; i < 80; i++) rows.push({ proj: 2.0, act: 2.4 });
+    for (let i = 0; i < 80; i++) rows.push({ proj: 6.0, act: 5.0 });
+    const cal = fitCalib(rows);
+    const under = cal.find(p => p[0] === 2);
+    const over = cal.find(p => p[0] === 6);
+    check("calibration fitter learns under- and over-projected bands", !!(under && under[1] > 1.05 && over && over[1] < 0.95));
+    const savedCal = VG.MODEL.calib;
+    VG.MODEL.calib = [[2, 1.1], [6, 0.9]];
+    check("calibration curve interpolates between points", Math.abs(VG._calibMult(4) - 1.0) < 1e-6 && Math.abs(VG._calibMult(2) - 1.1) < 1e-6 && VG._calibMult(9) === 0.9);
+    VG.MODEL.calib = savedCal;
+    const anyP = allXP[0];
+    VG._projGW = 18;
+    const baseXP = VG.computeFixtureXP(anyP.id, 10, true, 3).xp;
+    VG.MODEL.calib = [[0, 1.2]];
+    const calXP = VG.computeFixtureXP(anyP.id, 10, true, 3).xp;
+    VG._projGW = null;
+    VG.MODEL.calib = savedCal;
+    check("computeFixtureXP applies the calibration curve", Math.abs(calXP / baseXP - 1.2) < 0.02);
+  }
+  // Player prefs: banned / locked / weights
+  check("validTransfer rejects a banned player and a zero weight", (() => {
+    const p = { id: 411, name: "Haaland", teamId: 15, price: 15.9, positionId: 4, eo: 50 };
+    return VG.validTransfer(p, { banned: [411] }) === false &&
+      VG.validTransfer(p, { weights: { 411: 0 } }) === false &&
+      VG.validTransfer(p, { locked: [411] }) === true;
+  })());
+  check("locked player is never sold for a value upgrade; weights pick a preferred player", (() => {
+    const added = [];
+    const mk = (id, pos, team, xp, price) => {
+      VG.players[id] = { id, element_type: pos, team, status: "a", web_name: "P" + id, now_cost: Math.round(price * 10) };
+      added.push(id);
+      return { id, positionId: pos, teamId: team, totalXP: xp, price, position: VG.POSITIONS[pos], name: "P" + id, status: "a" };
+    };
+    const squad = [{ element: 8801, selling_price: 60 }, { element: 8802, selling_price: 60 }];
+    mk(8801, 3, 1, 10, 6.0); mk(8802, 2, 1, 10, 6.0);
+    const a = mk(7801, 3, 5, 25, 6.0);  // better MID
+    const b = mk(7802, 3, 6, 22, 6.0);  // slightly worse MID but weighted up
+    const pool = [mk(8801, 3, 1, 10, 6.0), mk(8802, 2, 1, 10, 6.0), a, b];
+    const locked = VG.optimizeTransfers(squad, pool, 0.5, 1, 1, 5, { locked: [8801] });
+    const weighted = VG.optimizeTransfers(squad, pool, 0.5, 1, 1, 5, { weights: { 7802: 1.3 } });
+    added.forEach(id => delete VG.players[id]);
+    return locked.transfersOut.length === 0 && weighted.transfersIn.length === 1 && weighted.transfersIn[0].id === 7802;
+  })());
+  // DEFCON CBIT feed: recent rate + fixture difficulty
+  check("recent CBIT rate lifts DEFCON projection for a defensive player", (() => {
+    const def = allXP.find(p => p.positionId === 2 && p.xMins > 60);
+    if (!def) return true;
+    const raw = VG.players[def.id];
+    const savedGW = VG._projGW, savedDc = raw._dc;
+    VG._projGW = 18;
+    raw._dc = null;
+    const before = VG.computeFixtureXP(def.id, 10, true, 3);
+    raw._dc = { dc90: before.xpComponents.xpDEFCON / 2 / Math.max(before.pStart, 0.1) || 8, dc90_5: 20, n5: 5, n: 10 };
+    const after = VG.computeFixtureXP(def.id, 10, true, 3);
+    raw._dc = savedDc; VG._projGW = savedGW;
+    return after.xpComponents.xpDEFCON > before.xpComponents.xpDEFCON;
+  })());
+  // aFDR: opponent allowing lots to this position lifts attack output
+  check("aFDR nudge raises attacking output against a leaky opponent", (() => {
+    const mid = allXP.find(p => p.positionId === 3 && p.xMins > 60);
+    if (!mid) return true;
+    const savedAfdr = VG.afdr, savedGW = VG._projGW;
+    VG._projGW = 18;
+    const fx = VG.teamFixtures(fixtures, 18, mid.teamId)[0];
+    if (!fx) { VG._projGW = savedGW; return true; }
+    const info = VG.fixtureInfo(fx, mid.teamId);
+    VG.afdr = null;
+    const before = VG.computeFixtureXP(mid.id, info.oppId, info.isHome, info.fdr);
+    VG.afdr = { leagueAvg: { 1: 3, 2: 15, 3: 20, 4: 6 }, teams: { [info.oppId]: { 1: 3, 2: 15, 3: 40, 4: 6 } } };
+    const after = VG.computeFixtureXP(mid.id, info.oppId, info.isHome, info.fdr);
+    VG.afdr = savedAfdr; VG._projGW = savedGW;
+    return after.goalProb >= before.goalProb && after.xp >= before.xp - 1e-6;
+  })());
+  // Elo prior
+  check("ClubElo prior moves team attack/defence indices", (() => {
+    const savedElo = VG.elo, savedCache = VG._teamRatesCache;
+    VG.elo = null; VG._teamRatesCache = null;
+    const base = VG.teamRates();
+    const ids = Object.keys(VG.teams).map(Number);
+    const teams = {};
+    ids.forEach((id, i) => { teams[id] = { elo: i === 0 ? 2000 : 1400 }; });
+    VG.elo = { updated: "test", teams }; VG._teamRatesCache = null;
+    const withElo = VG.teamRates();
+    const topId = ids[0];
+    const movedUp = withElo.teams[topId].att > base.teams[topId].att && withElo.teams[topId].def < base.teams[topId].def;
+    VG.elo = savedElo; VG._teamRatesCache = savedCache;
+    return movedUp;
+  })());
+  // Multi-period plan ILP: null without HiGHS; LP structure with a fake solver.
+  {
+    const savedLoad = VG._loadHighs;
+    VG._loadHighs = async () => null;
+    const nil = await VG.optimizePlanILP([{ element: 1, selling_price: 60 }], allXP, 0, 1, 18, 3, {}, {});
+    check("plan ILP returns null without HiGHS (greedy fallback)", nil === null);
+    let captured = "";
+    VG._loadHighs = async () => ({ solve: (lp) => { captured = lp; return { Status: "Infeasible", Columns: {} }; } });
+    const picks = [{ element: allXP[0].id, selling_price: Math.round(allXP[0].price * 10) }];
+    const res = await VG.optimizePlanILP(picks, allXP, 0, 1, 18, 2, {}, { chipsAvailable: ["triple_captain", "bench_boost", "wildcard"] });
+    VG._loadHighs = savedLoad;
+    check("plan ILP builds the multi-period LP (squad, FT rollover, budget, chips)", res === null &&
+      /Subject To/.test(captured) && /ftroll1/.test(captured) && /^bud0:/m.test(captured) &&
+      /^hit0:/m.test(captured) && /^cap0:/m.test(captured) && /\btc0\b/.test(captured) && /\bbb0\b/.test(captured) && /\bwc0\b/.test(captured));
+  }
+  check("new data fetchers exist for CBIT, aFDR and ClubElo", ["fetch-defcon.yml", "fetch-afdr.yml", "fetch-elo.yml"].every(f =>
+    fs.existsSync(path.join(root, ".github", "workflows", f))));
+  check("defcon and aFDR data files are valid", (() => {
+    const dc = JSON.parse(fs.readFileSync(path.join(root, "docs", "data", "defcon.json"), "utf8"));
+    const af = JSON.parse(fs.readFileSync(path.join(root, "docs", "data", "afdr.json"), "utf8"));
+    return dc.players && Object.keys(dc.players).length > 100 && af.teams && Object.keys(af.teams).length >= 18 && af.leagueAvg["3"] > 0;
+  })());
+
   section("Summary");
   console.log(`${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

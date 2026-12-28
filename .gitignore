@@ -5,6 +5,7 @@ __pycache__/
 
 .claude/
 .playwright-mcp/
+node_modules/
 .wrangler/
 tools/.cache/
 docs/copilot/_t/

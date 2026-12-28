@@ -243,6 +243,16 @@ VG.loadModelParams = async () => {
           });
           return;
         }
+        // Calibration curve: sorted [xp, mult] pairs, clamped to [0.8, 1.25].
+        if (k === "calib" && Array.isArray(v)) {
+          const pts = v.filter(pair => Array.isArray(pair) && pair.length === 2 &&
+              typeof pair[0] === "number" && isFinite(pair[0]) &&
+              typeof pair[1] === "number" && isFinite(pair[1]))
+            .map(([x, m]) => [x, Math.max(0.8, Math.min(1.25, m))])
+            .sort((a, b) => a[0] - b[0]);
+          VG.MODEL.calib = pts.length >= 2 ? pts : null;
+          return;
+        }
         if (typeof v !== "object" && typeof v === typeof VG.MODEL[k]) VG.MODEL[k] = v;
       });
       VG.modelParams = j;
@@ -298,6 +308,52 @@ VG.loadRecentForm = async () => {
     }
   } catch (e) { console.warn("[VG] Recent-form data unavailable (optional):", e.message); }
   VG.recentForm = null;
+  return null;
+};
+
+// Per-GW defensive contribution (CBIT / recoveries) from FPL-Core-Insights
+// (docs/data/defcon.json, fetched daily). Used for a recency-aware, opponent-
+// adjusted DEFCON model — the bootstrap only carries the season average.
+VG.loadDefcon = async () => {
+  try {
+    const r = await fetch("data/defcon.json", { cache: "no-cache" });
+    const j = r.ok ? await r.json() : null;
+    if (j && j.players && Object.keys(j.players).length > 50) {
+      VG.defcon = j;
+      Object.keys(j.players).forEach(pid => {
+        const el = VG.players[pid];
+        if (el) el._dc = j.players[pid];
+      });
+      return j;
+    }
+  } catch (e) { console.warn("[VG] Defcon data unavailable (optional):", e.message); }
+  VG.defcon = null;
+  return null;
+};
+
+// Alternative FDR by position (docs/data/afdr.json): average FPL points each
+// team allows to GK/DEF/MID/FWD opponents. Built by fetch-afdr.yml from
+// finished GWs' live points. Optional — the engine ignores it when missing.
+VG.loadAfdr = async () => {
+  VG.afdrLoaded = true;
+  try {
+    const r = await fetch("data/afdr.json", { cache: "no-cache" });
+    const j = r.ok ? await r.json() : null;
+    if (j && j.teams && j.leagueAvg) { VG.afdr = j; return j; }
+  } catch (e) { console.warn("[VG] aFDR data unavailable (optional):", e.message); }
+  VG.afdr = null;
+  return null;
+};
+
+// ClubElo ratings (docs/data/elo.json) used as a prior in teamRates. Optional.
+VG.loadElo = async () => {
+  VG.eloLoaded = true;
+  try {
+    const r = await fetch("data/elo.json", { cache: "no-cache" });
+    const j = r.ok ? await r.json() : null;
+    if (j && j.teams && Object.keys(j.teams).length >= 10) { VG.elo = j; return j; }
+  } catch (e) { console.warn("[VG] Elo data unavailable (optional):", e.message); }
+  VG.elo = null;
   return null;
 };
 

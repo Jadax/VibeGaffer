@@ -1,4 +1,4 @@
-# VibeGaffer v6.8.0
+# VibeGaffer v6.9.0
 
 **FPL Optimization Engine** | Author: Tushant Sharma
 
@@ -479,6 +479,7 @@ Test coverage:
 
 | Version | Commit | Key Changes |
 |---------|--------|------------|
+| v6.9.0 | - | Backlog delivery from UPSTREAM_REVIEW.md: (1) calibration curve fitted weekly by autotune and applied to xP (the backtest showed the 1.5-3.5 xP band under-projected and 5+ over-projected); (2) per-GW defensive-contribution feed (CBIT/recoveries from FPL-Core-Insights) blended into the DEFCON model with a fixture-difficulty adjustment; (3) alternative FDR by position (points allowed) nudging attacking output; (4) ClubElo ratings as a team-strength prior in teamRates (optional fetcher); (5) per-player transfer prefs — `Name x1.2`, `lock`, `ban` — in the sidebar; (6) a joint multi-period planner ILP (transfers, FT rollover, budget, XI, captain and WC/BB/TC solved together) on the Transfer Plan tab with the greedy fallback; plus per-GW `gwDetails` on allXP (the planner was using season averages). |
 | v6.8.0 | - | Ports from the upstream review (UPSTREAM_REVIEW.md): AIrsenal's `scout_risks` now zero a player's minutes in a gameweek the FPL API pre-announces they will miss (e.g. loanee ineligible v parent club); the squad ILP gains a vice-captain variable (open-fpl-solver `vcap_weight`) and a near-zero bench-GK weight; invariant tests for the goal PMF and team-games count. |
 | v6.7.4 | - | `computePerGWPicks` built the vice-captain from its own inline "top 2 non-GK" sort instead of the shared ceiling-based `topCaptainCandidates`, so the vice could be a defender (Gabriel in GW17). Now uses the shared helper: attackers only, top-200 captain share applied. |
 | v6.7.3 | - | Exact budget maths: the transfer optimizer and planner allowed a "+0.1m tolerance" on buying prices, so with £0.0m bank it recommended Rudoni (sells £5.0m) -> Gomez (£5.1m) — FPL shows budget -£0.1m and rejects it. All affordability checks (optimizer phases, planner, draft budget, roll-value) now use exact tenths; `validateTransferBatch` also checks the bank before the Copilot sends a batch. |

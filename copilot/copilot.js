@@ -155,7 +155,7 @@
     VG.applyHistoryPriors(VG.bootstrapData, await VG.loadHistoryPriors());
     VG.buildMaps(VG.bootstrapData);
     VG.allFixtures = await VG.loadFixtures();
-    await Promise.all([VG.loadOdds(), VG.loadUnderstat(), VG.loadSetPieceData(), VG.loadRecentForm(), VG.loadModelParams(), VG.loadElite()]);
+    await Promise.all([VG.loadOdds(), VG.loadUnderstat(), VG.loadSetPieceData(), VG.loadRecentForm(), VG.loadModelParams(), VG.loadElite(), VG.loadDefcon(), VG.loadAfdr(), VG.loadElo()]);
   }
 
   /* =========================================================================

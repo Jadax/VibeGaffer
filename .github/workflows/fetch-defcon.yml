@@ -1,0 +1,139 @@
+name: Fetch Per-GW Defensive Contribution (CBIT / recoveries)
+
+on:
+  schedule:
+    # Daily after the east-coast US evening: FPL-Core-Insights refreshes its
+    # playerstats CSV twice a day (07:30 / 17:30 UTC).
+    - cron: '43 19 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-defcon.yml'
+
+concurrency:
+  group: fetch-defcon
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # olbauday/FPL-Core-Insights publishes a per-gameweek snapshot of every
+      # player's cumulative stats (FPL ids). Taking differences between
+      # gameweeks yields per-GW defensive actions (tackles + clearances +
+      # blocks + interceptions for DEF, plus recoveries for MID/FWD) — the
+      # exact input to FPL's Defensive Contribution (DEFCON) bonus. The
+      # bootstrap only carries the season average, which misses form.
+      - name: Download FPL-Core-Insights playerstats.csv
+        run: |
+          # Season label like 2026-2027 (the season rolls over in July).
+          Y=$(date -u +%Y); M=$(date -u +%m)
+          if [ "$((10#$M))" -lt 7 ]; then Y=$((Y-1)); fi
+          echo "SEASON=${Y}-$((Y+1))" >> "$GITHUB_ENV"
+          curl -sfL --max-time 120 --retry 2 \
+            -H "User-Agent: VibeGaffer/1.0 (+https://vibegaffer.astraiva.app)" \
+            -o /tmp/playerstats.csv \
+            "https://raw.githubusercontent.com/olbauday/FPL-Core-Insights/main/data/${Y}-$((Y+1))/playerstats.csv" \
+            || { echo "::warning::FPL-Core-Insights unavailable; keeping previous defcon.json"; exit 0; }
+          ls -la /tmp/playerstats.csv
+
+      - name: Build docs/data/defcon.json
+        run: |
+          python3 - <<'PY'
+          import csv, json, datetime, os
+
+          path = '/tmp/playerstats.csv'
+          if not os.path.exists(path) or os.path.getsize(path) < 1000:
+              print('::warning::playerstats.csv missing or empty; keeping previous defcon.json')
+              raise SystemExit(0)
+
+          by_player = {}
+          max_gw = 0
+          with open(path, newline='', encoding='utf-8') as f:
+              reader = csv.DictReader(f)
+              for row in reader:
+                  try:
+                      pid = str(int(row['id']))
+                      gw = int(float(row.get('gw') or 0))
+                  except Exception:
+                      continue
+                  if gw <= 0:
+                      continue
+                  max_gw = max(max_gw, gw)
+                  by_player.setdefault(pid, {})[gw] = {
+                      'dc': float(row.get('defensive_contribution') or 0),
+                      'mins': float(row.get('minutes') or 0),
+                      'cbit': float(row.get('tackles') or 0) + float(row.get('clearances_blocks_interceptions') or 0),
+                      'rec': float(row.get('recoveries') or 0),
+                  }
+
+          out = {}
+          for pid, gws in by_player.items():
+              ordered = [gws[g] for g in sorted(gws)]
+              deltas = []
+              prev = None
+              for cur in ordered:
+                  if prev is None:
+                      prev = cur
+                      continue
+                  dm = max(0.0, cur['mins'] - prev['mins'])
+                  if dm > 0:
+                      deltas.append({
+                          'dm': dm,
+                          'ddc': max(0.0, cur['dc'] - prev['dc']),
+                          'dcbit': max(0.0, cur['cbit'] - prev['cbit']),
+                          'drec': max(0.0, cur['rec'] - prev['rec']),
+                      })
+                  prev = cur
+              if not deltas:
+                  continue
+              tot_m = sum(d['dm'] for d in deltas)
+              if tot_m < 180:
+                  continue
+              last5 = deltas[-5:]
+              m5 = sum(d['dm'] for d in last5)
+              entry = {
+                  'dc90': round(sum(d['ddc'] for d in deltas) * 90 / tot_m, 2),
+                  'cbit90': round(sum(d['dcbit'] for d in deltas) * 90 / tot_m, 2),
+                  'rec90': round(sum(d['drec'] for d in deltas) * 90 / tot_m, 2),
+                  'n': len(deltas),
+              }
+              if len(last5) >= 3 and m5 >= 120:
+                  entry['dc90_5'] = round(sum(d['ddc'] for d in last5) * 90 / m5, 2)
+                  entry['n5'] = len(last5)
+              out[pid] = entry
+
+          if len(out) < 100:
+              print(f'::warning::only {len(out)} players parsed; keeping previous defcon.json')
+              raise SystemExit(0)
+
+          payload = {
+              'source': 'olbauday/FPL-Core-Insights playerstats.csv (FPL ids)',
+              'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              'gws': max_gw,
+              'players': out,
+          }
+          with open('docs/data/defcon.json', 'w', encoding='utf-8') as f:
+              json.dump(payload, f, separators=(',', ':'))
+          print(f'Wrote defcon features for {len(out)} players (through GW{max_gw})')
+          PY
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/defcon.json
+          git diff --staged --quiet && exit 0
+          git commit -m "data: refresh per-GW defensive contribution (CBIT) priors [skip ci]"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+          done
+          echo "Could not push after 3 attempts"
+          exit 1

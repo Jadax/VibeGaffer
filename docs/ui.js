@@ -50,6 +50,9 @@ VG.init = async () => {
     VG.loadUnderstat(); // Optional , loads in background, non-blocking
     VG.loadSetPieceData(); // Optional , bundled set-piece takers (non-blocking)
     VG.loadRecentForm(); // Optional , last-5-GW rotation-risk signal (non-blocking)
+    VG.loadDefcon(); // Optional, per-GW defensive-contribution (CBIT) rates (non-blocking)
+    VG.loadAfdr(); // Optional, points-allowed by position per team (non-blocking)
+    VG.loadElo(); // Optional, ClubElo team ratings (non-blocking)
     VG.loadReview(); // Optional, weekly self-review report (non-blocking)
     const gwSel = el("gameweek");
     gwSel.innerHTML = "";
@@ -98,6 +101,9 @@ VG.run = async () => {
     if (!VG.recentFormLoaded) await VG.loadRecentForm();
     if (!VG.modelParamsLoaded) await VG.loadModelParams();
     if (!VG.eliteLoaded) await VG.loadElite();
+    if (typeof VG.loadDefcon === "function") await VG.loadDefcon();
+    if (typeof VG.loadAfdr === "function") await VG.loadAfdr();
+    if (typeof VG.loadElo === "function") await VG.loadElo();
 
     const gw = parseInt(el("gameweek").value);
     let horizon = parseInt(el("horizon").value);
@@ -134,14 +140,34 @@ VG.run = async () => {
       const t = Object.values(VG.teams || {}).find(t => t.short_name === code);
       return t ? t.id : null;
     };
-    const buildConstraints = () => ({
-      maxTransfers: el("maxTransfers").value ? parseInt(el("maxTransfers").value) : null,
-      maxPrice: el("maxBuyPrice").value ? parseFloat(el("maxBuyPrice").value) : null,
-      minEO: el("minEO").value ? parseFloat(el("minEO").value) : null,
-      avoidTeams: el("avoidTeams").value
-        ? el("avoidTeams").value.split(",").map(s => codeToId(s.trim())).filter(Number)
-        : []
-    });
+    const buildConstraints = () => {
+      // Per-player prefs: "Name x1.2, Name lock, Name ban" (accent/case-insensitive).
+      const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const locked = [], banned = [], weights = {};
+      const prefEl = el("playerPrefs");
+      const prefTxt = prefEl ? prefEl.value : "";
+      if (prefTxt) {
+        prefTxt.split(",").forEach(part => {
+          const m = part.trim().match(/^(.+?)\s*(?:x\s*([\d.]+)|(lock)|(ban))$/i);
+          if (!m) return;
+          const nm = norm(m[1]);
+          const hit = Object.values(VG.players || {}).find(p => norm(VG.playerName(p)) === nm || norm(p.second_name) === nm);
+          if (!hit) return;
+          if (m[2]) { const w = parseFloat(m[2]); if (isFinite(w)) weights[hit.id] = w; }
+          else if (m[3]) locked.push(hit.id);
+          else if (m[4]) banned.push(hit.id);
+        });
+      }
+      return {
+        maxTransfers: el("maxTransfers").value ? parseInt(el("maxTransfers").value) : null,
+        maxPrice: el("maxBuyPrice").value ? parseFloat(el("maxBuyPrice").value) : null,
+        minEO: el("minEO").value ? parseFloat(el("minEO").value) : null,
+        avoidTeams: el("avoidTeams").value
+          ? el("avoidTeams").value.split(",").map(s => codeToId(s.trim())).filter(Number)
+          : [],
+        locked, banned, weights
+      };
+    };
     const constraints = buildConstraints();
 
     // Handler: whether the user asked for a Free Hit (single-GW optimal team)
@@ -907,9 +933,25 @@ VG.preloadTabs = async (gw) => {
       // Seed the plan with the user's Free-transfers limit (0 = auto). The
       // planner rolls unused FTs forward, so this is a bank, not a per-GW cap.
       const ftLimit = parseInt(el("freeTransfers").value) || 0;
-      const plan = VG.computeTransferPlan(squad, VG.allXP, VG.allFixtures, gw, horizon, bank, ftLimit > 0 ? ftLimit : 1);
+      const ftSeed = ftLimit > 0 ? ftLimit : 1;
+      // Try the joint multi-period ILP first (transfers + chips over the
+      // horizon); fall back to the deterministic greedy planner if HiGHS
+      // is unavailable or the solve fails.
+      let plan = null;
+      try {
+        const picksForPlan = squad.map(p => ({
+          element: p.element != null ? p.element : p.id,
+          selling_price: p.selling_price != null ? p.selling_price : Math.round((p.price || 0) * 10)
+        }));
+        const adv = VG.currentResult.chipAdvice || {};
+        const avail = ["wildcard", "free_hit", "bench_boost", "triple_captain"]
+          .filter(k => adv[k] && !/Already played/i.test(adv[k].reason || ""));
+        plan = await VG.optimizePlanILP(picksForPlan, VG.allXP, bank, ftSeed, gw, horizon, {}, { chipsAvailable: avail });
+      } catch (e) { console.warn("[VG] plan ILP fallback:", e && e.message); }
+      if (!plan) plan = VG.computeTransferPlan(squad, VG.allXP, VG.allFixtures, gw, horizon, bank, ftSeed);
       if (plan && plan.schedule.length > 0) {
         let ph = '';
+        if (plan.source === "ilp") ph += `<p class="subtitle" style="margin-bottom:8px;">Joint multi-GW plan (HiGHS ILP${plan.truncated ? `, first ${plan.horizon} GWs` : ""}): transfers, free-transfer rollover, budget and chips solved together.</p>`;
         // Summary card
         const s = plan.summary;
         ph += `<div class="chip-sequence">`;
@@ -919,15 +961,17 @@ VG.preloadTabs = async (gw) => {
         ph += `<div class="chip-card"><div class="chip-label">Avg xP/GW</div><div class="chip-score" style="color:#fbbf24;">${s.avgSquadXP}</div><div class="chip-advice">Per gameweek</div></div>`;
         ph += `</div>`;
 
+        const chipLabel = c => c === "triple_captain" ? "Triple Captain" : c === "bench_boost" ? "Bench Boost" : c === "wildcard" ? "Wildcard" : c === "free_hit" ? "Free Hit" : c;
         // Per-GW schedule
         plan.schedule.forEach(gwPlan => {
           if (gwPlan.transfers.length === 0) {
-            ph += `<div style="margin:10px 0;padding:10px 14px;background:rgba(30,41,59,0.4);border-radius:8px;border-left:3px solid #334155;"><span style="color:#94a3b8;font-weight:600;">GW${gwPlan.gw}</span> <span style="color:#475569;font-size:0.75rem;">No changes, squad holds (${gwPlan.squadXP} xP)</span></div>`;
+            const chipTag = gwPlan.chip ? ` · <span style="color:#fbbf24;">${VG.esc(chipLabel(gwPlan.chip))}</span>` : '';
+            ph += `<div style="margin:10px 0;padding:10px 14px;background:rgba(30,41,59,0.4);border-radius:8px;border-left:3px solid #334155;"><span style="color:#94a3b8;font-weight:600;">GW${gwPlan.gw}</span> <span style="color:#475569;font-size:0.75rem;">No changes, squad holds (${gwPlan.squadXP} xP)${chipTag}</span></div>`;
             return;
           }
           const border = gwPlan.hitCost > 0 ? '#ef4444' : '#00ff87';
           ph += `<div style="margin:10px 0;padding:12px 14px;background:rgba(30,41,59,0.5);border-radius:8px;border-left:3px solid ${border};">`;
-          ph += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span style="color:#94a3b8;font-weight:600;">GW${gwPlan.gw}</span>`;
+          ph += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span style="color:#94a3b8;font-weight:600;">GW${gwPlan.gw}${gwPlan.chip ? ` · <span style="color:#fbbf24;font-size:0.7rem;">${VG.esc(chipLabel(gwPlan.chip))}</span>` : ''}</span>`;
           ph += `<span style="font-size:0.68rem;color:#64748b;">${gwPlan.squadXP} xP · ${gwPlan.transfers.length} transfer${gwPlan.transfers.length > 1 ? 's' : ''}${gwPlan.hitCost > 0 ? ` · <span style="color:#ef4444;">-${gwPlan.hitCost} hit${gwPlan.hitCost > 4 ? 's' : ''}</span>` : ' · <span style="color:#00ff87;">Free</span>'}</span></div>`;
           gwPlan.transfers.forEach(t => {
             const hitTag = t.isHit ? ' <span style="color:#ef4444;font-size:0.65rem;">(HIT)</span>' : '';

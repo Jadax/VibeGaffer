@@ -1,0 +1,123 @@
+name: Fetch ClubElo Ratings
+
+on:
+  schedule:
+    # ClubElo updates daily around 04:00 UTC. Monday and Thursday are enough —
+    # Elo drifts by a few points a week.
+    - cron: '31 5 * * 1,4'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-elo.yml'
+
+concurrency:
+  group: fetch-elo
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # ClubElo (clubelo.com) publishes a free public daily CSV of club Elo
+      # ratings: http://api.clubelo.com/YYYY-MM-DD. Used as a prior in
+      # teamRates (MODEL.eloWeight) so promoted/foreign-strength teams start
+      # from a real rating instead of 1.0.
+      - name: Download ClubElo daily ratings
+        run: |
+          D=$(date -u +%Y-%m-%d)
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          curl -sfL --max-time 30 --retry 2 -H "User-Agent: Mozilla/5.0 (compatible; VibeGaffer/1.0)" \
+            -o /tmp/clubelo.csv "http://api.clubelo.com/$D" \
+            || { echo "::warning::ClubElo API unreachable; keeping previous elo.json"; exit 0; }
+          wc -l /tmp/clubelo.csv
+
+      - name: Build docs/data/elo.json
+        run: |
+          python3 - <<'PY'
+          import csv, json, os, re, unicodedata, datetime
+
+          path = '/tmp/clubelo.csv'
+          if not os.path.exists(path) or os.path.getsize(path) < 500:
+              print('::warning::ClubElo CSV missing; keeping previous elo.json')
+              raise SystemExit(0)
+
+          b = json.load(open('docs/data/bootstrap.json'))
+          short_to_id = {t['short_name']: t['id'] for t in b['teams']}
+          alias = {
+              'arsenal': 'ARS', 'aston villa': 'AVL', 'bournemouth': 'BOU', 'afc bournemouth': 'BOU',
+              'brentford': 'BRE', 'brighton': 'BHA', 'brighton & hove albion': 'BHA', 'brighton and hove albion': 'BHA',
+              'chelsea': 'CHE', 'coventry': 'COV', 'coventry city': 'COV', 'crystal palace': 'CRY',
+              'everton': 'EVE', 'fulham': 'FUL', 'hull': 'HUL', 'hull city': 'HUL', 'ipswich': 'IPS',
+              'ipswich town': 'IPS', 'leeds': 'LEE', 'leeds united': 'LEE', 'liverpool': 'LIV',
+              'man city': 'MCI', 'manchester city': 'MCI', 'man utd': 'MUN', 'man united': 'MUN',
+              'manchester united': 'MUN', 'newcastle': 'NEW', 'newcastle united': 'NEW',
+              "nott'm forest": 'NFO', 'nottingham forest': 'NFO', 'spurs': 'TOT', 'tottenham': 'TOT',
+              'tottenham hotspur': 'TOT', 'sunderland': 'SUN', 'west ham': 'WHU', 'west ham united': 'WHU',
+              'burnley': 'BUR', 'wolves': 'WOL', 'wolverhampton': 'WOL', 'wolverhampton wanderers': 'WOL',
+              'leicester': 'LEI', 'leicester city': 'LEI', 'southampton': 'SOU', 'west brom': 'WBA',
+          }
+
+          def norm(s):
+              s = unicodedata.normalize('NFKD', str(s or ''))
+              s = ''.join(c for c in s if not unicodedata.combining(c))
+              return re.sub(r'\s+', ' ', s.lower().strip())
+
+          teams = {}
+          rows = 0
+          with open(path, newline='', encoding='utf-8', errors='ignore') as f:
+              for row in csv.reader(f):
+                  if len(row) < 6:
+                      continue
+                  try:
+                      elo = float(row[4])
+                  except Exception:
+                      continue
+                  if elo <= 0:
+                      continue
+                  club = row[1].strip()
+                  rows += 1
+                  key = norm(club)
+                  short = alias.get(key)
+                  if not short:
+                      # exact FPL short_name fallback
+                      for sn in short_to_id:
+                          if norm(sn) == key:
+                              short = sn
+                              break
+                  if short and short in short_to_id:
+                      tid = short_to_id[short]
+                      teams[str(tid)] = {'elo': round(elo, 1), 'club': club}
+
+          if len(teams) < 14:
+              print(f'::warning::only {len(teams)} FPL teams matched of {rows} ClubElo rows; keeping previous elo.json')
+              raise SystemExit(0)
+
+          payload = {
+              'source': 'api.clubelo.com',
+              'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              'teams': teams,
+          }
+          with open('docs/data/elo.json', 'w', encoding='utf-8') as f:
+              json.dump(payload, f, separators=(',', ':'))
+          print(f'Matched {len(teams)} teams of {rows} ClubElo rows')
+          PY
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/elo.json
+          git diff --staged --quiet && exit 0
+          git commit -m "data: refresh ClubElo team ratings [skip ci]"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+          done
+          echo "Could not push after 3 attempts"
+          exit 1
